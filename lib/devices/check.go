@@ -38,6 +38,9 @@ type AssetReference struct {
 	// DeviceId is the attached device to read; empty where the asset has none
 	// yet, or where it need not be read again.
 	DeviceId string
+	// ThingId is the measuring point the asset names, read in the same way as a
+	// device; empty where the asset names none.
+	ThingId  string
 	Channels []ChannelReference
 }
 
@@ -75,6 +78,7 @@ func (this *Catalog) CheckReferences(ctx context.Context, token string, assets [
 		return asset.DeviceTypeId
 	})
 	deviceIds := distinctIds(assets, func(asset AssetReference) string { return asset.DeviceId })
+	thingIds := distinctIds(assets, func(asset AssetReference) string { return asset.ThingId })
 
 	protocolId := ""
 	types := map[string]models.DeviceType{}
@@ -99,12 +103,22 @@ func (this *Catalog) CheckReferences(ctx context.Context, token string, assets [
 		}
 	}
 
+	things := map[string]models.Thing{}
+	if len(thingIds) > 0 {
+		if err := readByIds(ctx, this, token, "/things", thingIds, nil, func(thing models.Thing) {
+			things[thing.Id] = thing
+		}); err != nil {
+			return nil, err
+		}
+	}
+
 	problems := []domain.Problem{}
 	fail := func(path string, format string, args ...interface{}) {
 		problems = append(problems, domain.Problem{Path: path, Message: fmt.Sprintf(format, args...)})
 	}
 	for _, asset := range assets {
 		checkAttachedDevice(asset, attached, fail)
+		checkMeasuringPoint(asset, things, fail)
 		checkDeviceType(asset, types, protocolId, this.protocol, fail)
 	}
 	return problems, nil
@@ -122,6 +136,19 @@ func checkAttachedDevice(asset AssetReference, attached map[string]models.Device
 		//the runtime publishes through the services of the device's own type
 		fail(asset.Path+".external_ref", "the device %q is of the device type %q, not of %q named in external_type_id, so the services of its channels are not the device's",
 			asset.DeviceId, device.DeviceTypeId, asset.DeviceTypeId)
+	}
+}
+
+// checkMeasuringPoint reports a measuring point the platform does not hold. The
+// graph mirror would write a node for it, and the device-repository refuses a
+// graph that names an unknown thing - which, mirroring being best effort, would
+// leave the graph silently out of date.
+func checkMeasuringPoint(asset AssetReference, things map[string]models.Thing, fail func(string, string, ...interface{})) {
+	if asset.ThingId == "" {
+		return
+	}
+	if _, found := things[asset.ThingId]; !found {
+		fail(asset.Path+".external_thing_ref", "the measuring point %q does not exist, or the caller may not read it: the graph of the environment names it in place of the device, and the device-repository refuses a graph naming a thing it does not know", asset.ThingId)
 	}
 }
 

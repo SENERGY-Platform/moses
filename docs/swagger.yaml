@@ -326,6 +326,18 @@ definitions:
           Preserved verbatim across a migration: they keep the existing timeseries
           in timescale attached to this asset.
         type: string
+      external_thing_ref:
+        description: |-
+          ExternalThingRef names the measuring point (a "thing" of the
+          device-repository) this asset's device measures. Where it is set, the
+          graph mirror writes a node for the thing in place of the device's node;
+          the device itself stays attached and keeps publishing, it only loses its
+          node. It needs an external_ref, since it is the device that publishes.
+
+          Set by the author of the document, like external_ref, and never by the
+          server, unlike external_managed: the thing is a choice only the author can
+          make, and the platform has to know it before the document is written.
+        type: string
       external_type_id:
         type: string
       feeds_into:

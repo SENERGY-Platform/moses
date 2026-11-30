@@ -51,7 +51,8 @@ func checkPlatform(gc *gin.Context, catalog DeviceCatalog, token sc_jwt.Token, p
 // platformReferences lists what every asset names on the platform. A device the
 // stored document already carried with the same device type is not read again:
 // the device-repository trails the device-manager, so a device the previous save
-// created may not be readable yet.
+// created may not be readable yet. A measuring point is always read; it is made
+// by the author before the document is written.
 func platformReferences(previous *domain.Environment, env domain.Environment) ([]devices.AssetReference, int) {
 	type attachment struct{ device, deviceType string }
 	stored := map[attachment]bool{}
@@ -73,6 +74,9 @@ func platformReferences(previous *domain.Environment, env domain.Environment) ([
 		if asset.ExternalRef != "" && !stored[attachment{asset.ExternalRef, asset.ExternalTypeId}] {
 			reference.DeviceId = bounded(asset.ExternalRef)
 		}
+		//not skipped for a thing the stored document already named: a thing is
+		//deleted on its own, and the mirror fails whole over one that is gone
+		reference.ThingId = bounded(asset.ExternalThingRef)
 		for i, channel := range asset.Channels {
 			reference.Channels = append(reference.Channels, devices.ChannelReference{
 				Path:      domain.ChannelPath(path, i),

@@ -26,6 +26,7 @@ lives in `lib/graphs`, as a pure function, and is:
 | a zone's parent | an edge from the zone's node to the parent's node |
 | a top level zone | an edge to the node `root` |
 | an asset with an `external_ref` | a node with `resource_type: device`, id and `resource_id` = the device id, `name` attribute = asset name |
+| an asset with an `external_thing_ref` | a node with `resource_type: thing`, id and `resource_id` = the thing id, `name` attribute = asset name, **instead of** the device node - see "A measuring point instead of a device" |
 | an asset's zone, or the device of the asset named by `submetered_by` | an edge from the device node to that node - see `docs/submetering.md` for the five cases that fall back to the zone |
 
 ## The four conventions that are contract
@@ -51,6 +52,66 @@ simulation, a computed total, a placeholder for something not yet provisioned -
 and there is nothing behind it a consumer of the graph could read. Assets
 without a device are therefore left out; the zone they sit in is still there,
 so nothing disappears from the structure.
+
+## A measuring point instead of a device
+
+An asset may name a measuring point - a "thing" of the device-repository - in
+`external_thing_ref`. The field is optional, set by the author of the document
+and never by the server, and needs the asset's `external_ref`: the device is
+what publishes. The mirror then writes **a node with `resource_type: thing`**,
+whose id and `resource_id` are the thing id, **in place of the device's node**.
+The device stays attached to the asset and keeps publishing; it is only not in
+the graph.
+
+This is what a meter swap needs. A thing carries the devices that measured it
+one after the other (`device_links` with a half-open `[from, until)` each), and a
+reader that follows a counter across the swap finds the swap in the structure:
+a thing node whose links meet. The device-repository refuses a graph that holds a
+thing together with a device that is, or ever was, linked to it, so the device
+cannot stay as a second node next to it.
+
+- **Edges attach at the node the asset has.** `submetered_by` and `feeds_into`
+  naming an asset with a measuring point hang at the thing, not at the device that
+  has no node any more.
+- **One node per measuring point.** Two assets naming the same thing - the old
+  and the new meter of a swap - give one node, in the zone of the first asset in
+  document order, like two assets on one device.
+- **A device is either in the graph or behind a thing, not both.** Two assets
+  carrying one device have to name the same measuring point, or none; a
+  document where they disagree is refused with 400 at the second asset's
+  `external_thing_ref`.
+- **The thing has to exist.** It is read with the other platform references
+  before anything is written (every distinct id once, 50 to a query), and an
+  unknown one is a 400 at its asset. Without that the device-repository would
+  refuse the whole graph with `references unknown thing`, and since mirroring is
+  best effort the graph would stay out of date behind a warning.
+- **The thing is never the end node.** The repository refuses a thing as the one
+  node without outgoing edges; that is the root here, which is never an asset.
+- **Its id may not be one the document already uses.** A measuring point takes
+  the node of its device, so it shares the id space of the graph with every
+  device ref and every zone and asset id. A collision does not fail the mirror,
+  it misdirects it: the node of the id's first owner stands, and the
+  `submetered_by` and `feeds_into` of the loser attach to it - edges nobody
+  wrote, at an asset that named no such target. Both are a 400 at the
+  `external_thing_ref`. Real ids do not collide, the repository mints
+  `urn:infai:ses:thing:` against `urn:infai:ses:device:`, which is why this is a
+  refusal rather than something the mirror works around.
+- **A measuring point is read again on every save.** A device the stored
+  document already carried with the same device type is not read a second time;
+  a thing is, because a thing is deleted on its own and a deleted one would
+  otherwise surface only when the repository refuses the whole graph. The price
+  is that a measuring point somebody deleted refuses **every** save of that
+  environment, an unrelated one included, until the field is taken out.
+
+**Boundary.** The feature is per asset: without `external_thing_ref` the mirror is
+what it was. Setting it on an asset whose graph already carries history on the
+device node is a change of that graph: the correction to now removes the device
+node, and a version of an edge that is not valid at now and still points at it is
+refused with 400 (`device-repository/docs/graph-validity.md`). A graph without
+history - a freshly built one - is not affected. The links of a thing are made
+through the device-repository after the document is written, since the thing's
+creation drops `device_links` and a link is checked against the graphs that
+name the thing; moses neither creates things nor links them.
 
 ## Why every edge has the weight 100
 

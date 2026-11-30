@@ -42,6 +42,7 @@ type platformDouble struct {
 	mux     sync.Mutex
 	types   map[string]models.DeviceType
 	devices map[string]models.Device
+	things  map[string]models.Thing
 	// readOnly are devices the caller may read and not write.
 	readOnly map[string]bool
 	// status, when set, is what every read answers with.
@@ -50,6 +51,7 @@ type platformDouble struct {
 	typeReads     map[string]int
 	typeQueries   int
 	deviceQueries [][]string
+	thingQueries  [][]string
 	created       []string
 }
 
@@ -67,6 +69,7 @@ func newPlatformDouble() *platformDouble {
 			"urn:device:picked": {Id: "urn:device:picked", DeviceTypeId: "dt-2"},
 			"urn:device:shared": {Id: "urn:device:shared", DeviceTypeId: "dt-2"},
 		},
+		things:    map[string]models.Thing{"urn:thing:meter": {Id: "urn:thing:meter", Kind: models.ThingKindMeter}},
 		readOnly:  map[string]bool{"urn:device:shared": true},
 		typeReads: map[string]int{},
 	}
@@ -107,6 +110,15 @@ func (this *platformDouble) ServeHTTP(writer http.ResponseWriter, request *http.
 			//the repository defaults to read
 			if device, ok := this.devices[id]; ok && (!this.readOnly[id] || permission == "" || permission == "r") {
 				found = append(found, device)
+			}
+		}
+		result = found
+	case request.Method == http.MethodGet && request.URL.Path == "/things":
+		this.thingQueries = append(this.thingQueries, ids)
+		found := []models.Thing{}
+		for _, id := range ids {
+			if thing, ok := this.things[id]; ok {
+				found = append(found, thing)
 			}
 		}
 		result = found
@@ -569,5 +581,80 @@ func TestPlatformProblemsAreSortedIntoTheProblemsOfValidate(t *testing.T) {
 	}
 	if got := problemPathsOf(t, resp); strings.Join(got, " ") != "zones[0].assets[0].external_type_id zones[0].type" {
 		t.Errorf("expected the platform problem sorted before the one of Validate, got %v", got)
+	}
+}
+
+// A measuring point is read with the other references, and a typo in it is a 400
+// at the path of its asset on every route. Without the check the mirror would
+// be refused by the device-repository and, being best effort, leave the graph
+// silently out of date.
+func TestAnUnknownMeasuringPointIsRefusedOnEveryRouteAndWritesNothing(t *testing.T) {
+	w := newPlatformWitnesses(t)
+	env := checkedEnvironment()
+	env.Zones[0].Assets[1].ExternalThingRef = "urn:thing:typo"
+
+	validated := do(t, w.router, http.MethodPost, "/environments/validate", "user-a", env)
+	if validated.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", validated.Code, validated.Body.String())
+	}
+	if got := problemPathsOf(t, validated); strings.Join(got, " ") != "zones[0].assets[1].external_thing_ref" {
+		t.Fatalf("expected one problem at the measuring point, got %v", got)
+	}
+	for route, resp := range map[string]*httptest.ResponseRecorder{
+		"POST":            do(t, w.router, http.MethodPost, "/environments", "user-a", env),
+		"PUT to a new id": do(t, w.router, http.MethodPut, "/environments/env-new", "user-a", env),
+	} {
+		if resp.Code != http.StatusBadRequest || resp.Body.String() != validated.Body.String() {
+			t.Errorf("validate and %s answer differently: %d %s", route, resp.Code, resp.Body.String())
+		}
+	}
+	if len(w.store.stored) != 0 {
+		t.Errorf("no document may be written, got %+v", w.store.stored)
+	}
+}
+
+func TestAKnownMeasuringPointIsReadAndPasses(t *testing.T) {
+	w := newPlatformWitnesses(t)
+	env := checkedEnvironment()
+	env.Zones[0].Assets[1].ExternalThingRef = "urn:thing:meter"
+
+	if resp := do(t, w.router, http.MethodPost, "/environments/validate", "user-a", env); resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.Code, resp.Body.String())
+	}
+	if len(w.platform.thingQueries) != 1 || strings.Join(w.platform.thingQueries[0], ",") != "urn:thing:meter" {
+		t.Errorf("expected the measuring point read once, got %v", w.platform.thingQueries)
+	}
+}
+
+// Unlike a device, a measuring point the stored document already named is read
+// again: it is deleted on its own, and a gone one fails the whole mirror.
+func TestAPutReadsAMeasuringPointTheStoredDocumentAlreadyNamed(t *testing.T) {
+	w := newPlatformWitnesses(t)
+	env := checkedEnvironment()
+	env.Zones[0].Assets[1].ExternalThingRef = "urn:thing:meter"
+	created := do(t, w.router, http.MethodPost, "/environments", "user-a", env)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", created.Code, created.Body.String())
+	}
+	stored := w.store.stored
+	var id string
+	for key := range stored {
+		id = key
+	}
+	delete(w.platform.things, "urn:thing:meter")
+
+	resp := do(t, w.router, http.MethodPut, "/environments/"+id, "user-a", stored[id])
+	if resp.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a measuring point that is gone, got %d: %s", resp.Code, resp.Body.String())
+	}
+}
+
+func TestADocumentWithoutMeasuringPointsReadsNoThings(t *testing.T) {
+	w := newPlatformWitnesses(t)
+	if resp := do(t, w.router, http.MethodPost, "/environments/validate", "user-a", checkedEnvironment()); resp.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", resp.Code, resp.Body.String())
+	}
+	if len(w.platform.thingQueries) != 0 {
+		t.Errorf("expected no read of things, got %v", w.platform.thingQueries)
 	}
 }

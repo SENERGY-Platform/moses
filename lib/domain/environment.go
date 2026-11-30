@@ -189,6 +189,17 @@ type Asset struct {
 	ExternalRef    string `json:"external_ref" bson:"external_ref"`
 	ExternalTypeId string `json:"external_type_id" bson:"external_type_id"`
 
+	// ExternalThingRef names the measuring point (a "thing" of the
+	// device-repository) this asset's device measures. Where it is set, the
+	// graph mirror writes a node for the thing in place of the device's node;
+	// the device itself stays attached and keeps publishing, it only loses its
+	// node. It needs an external_ref, since it is the device that publishes.
+	//
+	// Set by the author of the document, like external_ref, and never by the
+	// server, unlike external_managed: the thing is a choice only the author can
+	// make, and the platform has to know it before the document is written.
+	ExternalThingRef string `json:"external_thing_ref,omitempty" bson:"external_thing_ref,omitempty"`
+
 	// ExternalManaged tells a device moses created for this asset apart from one
 	// the user picked and attached to it. Only a managed device is deleted again
 	// when the asset or environment disappears; a picked device is platform

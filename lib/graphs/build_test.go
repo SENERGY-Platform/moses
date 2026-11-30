@@ -236,6 +236,7 @@ func TestEveryBuiltGraphIsAcceptedByTheRepositoryModel(t *testing.T) {
 		"submetered":   environmentWithSubmetering(),
 		"device cycle": environmentWithADeviceCycle(),
 		"feeds into":   environmentWithAGeneratorFeedingTheMainMeter(),
+		"measuring pt": environmentWithAMeasuringPoint(),
 	} {
 		graph := Build(env)
 		if err := graph.Valid(); err != nil {
@@ -746,5 +747,155 @@ func TestAZonesAttributesAreCopiedOntoItsNode(t *testing.T) {
 	sub, _ := nodeById(graph, "zone-nebenraum")
 	if len(sub.Attributes) != 1 {
 		t.Errorf("a zone without attributes carries its name only, got %+v", sub.Attributes)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// A measuring point (external_thing_ref) takes the place of the device's node.
+// The device-repository refuses a graph holding a thing together with a device
+// that is linked to it, so the device must not be in the graph at all.
+// ---------------------------------------------------------------------------
+
+func environmentWithAMeasuringPoint() domain.Environment {
+	env := nestedEnvironment()
+	env.Zones[0].Zones[0].Assets[0].ExternalThingRef = "urn:thing:zaehler"
+	return env
+}
+
+func TestAMeasuringPointTakesThePlaceOfTheDevicesNode(t *testing.T) {
+	graph := Build(environmentWithAMeasuringPoint())
+
+	node, ok := nodeById(graph, "urn:thing:zaehler")
+	if !ok {
+		t.Fatalf("expected a node for the measuring point, got %+v", graph.Nodes)
+	}
+	if node.ResourceId != "urn:thing:zaehler" || node.ResourceType != models.GraphResourceTypeThing {
+		t.Errorf("expected the thing id as id and resource_id and the type thing, got %+v", node)
+	}
+	if name := attribute(node.Attributes, NameAttribute); name != "Zähler" {
+		t.Errorf("expected the asset name as the name attribute, got %q", name)
+	}
+	if _, found := nodeById(graph, "urn:device:zaehler"); found {
+		t.Error("the device of a measuring point must not have a node of its own")
+	}
+	for _, other := range graph.Nodes {
+		if other.ResourceId == "urn:device:zaehler" {
+			t.Errorf("the device is still in the graph: %+v", other)
+		}
+	}
+	edge, ok := edgeFrom(graph, "urn:thing:zaehler")
+	if !ok || edge.ToNodeId != "zone-nebenraum" {
+		t.Errorf("expected the measuring point to sit in the zone of its asset, got %+v", edge)
+	}
+	//root, two zones, the compressor's device, the measuring point
+	if len(graph.Nodes) != 5 {
+		t.Errorf("expected 5 nodes, got %d: %+v", len(graph.Nodes), graph.Nodes)
+	}
+}
+
+// The field is optional per asset: a document without it is mirrored as before,
+// device nodes only, so nothing existing changes with this feature.
+func TestADocumentWithoutMeasuringPointsHasDeviceNodesOnly(t *testing.T) {
+	for name, env := range map[string]domain.Environment{
+		"nested":     nestedEnvironment(),
+		"submetered": environmentWithSubmetering(),
+		"feeds into": environmentWithAGeneratorFeedingTheMainMeter(),
+		"shared ref": environmentWithOneDeviceOnTwoAssets(),
+	} {
+		for _, node := range Build(env).Nodes {
+			if node.ResourceType == models.GraphResourceTypeThing {
+				t.Errorf("%s: no asset names a measuring point, but %+v is a thing", name, node)
+			}
+		}
+	}
+}
+
+// A meter swap puts two devices behind one measuring point, on two assets.
+func TestTwoAssetsWithTheSameMeasuringPointBecomeOneNode(t *testing.T) {
+	env := environmentWithAMeasuringPoint()
+	env.Zones[0].Assets[0].ExternalRef = "urn:device:zaehler-alt"
+	env.Zones[0].Assets[0].ExternalThingRef = "urn:thing:zaehler"
+
+	graph := Build(env)
+
+	found := 0
+	for _, node := range graph.Nodes {
+		if node.Id == "urn:thing:zaehler" {
+			found++
+		}
+		if node.ResourceType == models.GraphResourceTypeDevice && (node.Id == "urn:device:zaehler-alt" || node.Id == "urn:device:zaehler") {
+			t.Errorf("a device behind a measuring point must not have a node: %+v", node)
+		}
+	}
+	if found != 1 {
+		t.Errorf("expected the measuring point once, got %d nodes: %+v", found, graph.Nodes)
+	}
+	if err := graph.Valid(); err != nil {
+		t.Errorf("the repository would refuse this graph: %v", err)
+	}
+	//the first asset in document order decides where the node sits
+	if edge, _ := edgeFrom(graph, "urn:thing:zaehler"); edge.ToNodeId != "zone-halle" {
+		t.Errorf("expected the first carrier to decide the zone, got %+v", edge)
+	}
+}
+
+func TestASubmeteredAssetAttachesToTheMeasuringPointOfItsMeter(t *testing.T) {
+	env := environmentWithAMeasuringPoint()
+	env.Zones[0].Assets[0].SubmeteredBy = "asset-zaehler"
+
+	graph := Build(env)
+
+	edge, ok := edgeFrom(graph, "urn:device:kompressor")
+	if !ok || edge.ToNodeId != "urn:thing:zaehler" {
+		t.Fatalf("expected the edge to attach to the measuring point, got %+v", edge)
+	}
+	if edge.Id != "urn:device:kompressor->urn:thing:zaehler" {
+		t.Errorf("expected the edge id derived child->parent, got %q", edge.Id)
+	}
+	if err := graph.Valid(); err != nil {
+		t.Errorf("the repository would refuse this graph: %v", err)
+	}
+}
+
+func TestAFeedsIntoEdgeAttachesToTheMeasuringPointOfItsMeter(t *testing.T) {
+	env := environmentWithAMeasuringPoint()
+	env.Zones[0].Assets[0].SubmeteredBy = "asset-zaehler"
+	env.Zones[0].Assets[0].FeedsInto = "asset-summe"
+	env.Zones[0].Assets[1].ExternalRef = "urn:device:summe"
+	env.Zones[0].Assets[1].ExternalThingRef = "urn:thing:summe"
+
+	graph := Build(env)
+
+	targets := map[string]bool{}
+	for _, edge := range edgesOut(graph, "urn:device:kompressor") {
+		targets[edge.ToNodeId] = true
+	}
+	if !targets["urn:thing:zaehler"] || !targets["urn:thing:summe"] || len(targets) != 2 {
+		t.Errorf("expected both edges at the measuring points, got %v", targets)
+	}
+	if err := graph.Valid(); err != nil {
+		t.Errorf("the repository would refuse this graph: %v", err)
+	}
+}
+
+// A measuring point is a leaf like a device. The end node of a graph is the one
+// without outgoing edges - the root, in moses' direction - and the repository
+// refuses a thing there; moses never builds that, so no check of its own is
+// needed, and this pins the premise.
+func TestAMeasuringPointIsNeverTheEndNode(t *testing.T) {
+	graph := Build(environmentWithAMeasuringPoint())
+	if err := graph.Valid(); err != nil {
+		t.Fatalf("the repository would refuse this graph: %v", err)
+	}
+	for _, node := range graph.Nodes {
+		if node.ResourceType == models.GraphResourceTypeThing && edgesFrom(graph, node.Id) == 0 {
+			t.Errorf("%q would be the end node", node.Id)
+		}
+	}
+	asRoot := models.Graph{
+		Nodes: []models.Node{{Id: "urn:thing:x", ResourceId: "urn:thing:x", ResourceType: models.GraphResourceTypeThing}},
+	}
+	if asRoot.Valid() == nil {
+		t.Error("the repository model was expected to refuse a thing as the end node")
 	}
 }

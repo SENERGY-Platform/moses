@@ -40,6 +40,7 @@ type repositoryDouble struct {
 	protocols []models.Protocol
 	types     map[string]models.DeviceType
 	devices   map[string]models.Device
+	things    map[string]models.Thing
 	// readOnly are devices the caller may read and nothing more, shared with it
 	// for instance; a query for any other right leaves them out.
 	readOnly map[string]bool
@@ -52,6 +53,7 @@ type repositoryDouble struct {
 	protocolReads int
 	typeQueries   [][]string
 	deviceQueries [][]string
+	thingQueries  [][]string
 	permissions   []string
 	tokens        []string
 	longestUri    int
@@ -74,6 +76,9 @@ func newRepositoryDouble() *repositoryDouble {
 		devices: map[string]models.Device{
 			"urn:device:picked": {Id: "urn:device:picked", DeviceTypeId: "dt-2"},
 			"urn:device:shared": {Id: "urn:device:shared", DeviceTypeId: "dt-2"},
+		},
+		things: map[string]models.Thing{
+			"urn:thing:known": {Id: "urn:thing:known", Name: "Hauptzähler", Kind: models.ThingKindMeter},
 		},
 		readOnly: map[string]bool{"urn:device:shared": true},
 	}
@@ -125,6 +130,16 @@ func (this *repositoryDouble) ServeHTTP(writer http.ResponseWriter, request *htt
 			//the repository defaults to read
 			if device, ok := this.devices[id]; ok && (!this.readOnly[id] || permission == "" || permission == "r") {
 				found = append(found, device)
+			}
+		}
+		result = found
+	case request.Method == http.MethodGet && request.URL.Path == "/things":
+		ids := idsOf(request)
+		this.thingQueries = append(this.thingQueries, ids)
+		found := []models.Thing{}
+		for _, id := range ids {
+			if thing, ok := this.things[id]; ok {
+				found = append(found, thing)
 			}
 		}
 		result = found
@@ -420,5 +435,82 @@ func TestConcurrentChecksShareTheProtocolCache(t *testing.T) {
 	wg.Wait()
 	if id := catalog.cachedProtocolId(); id != "p-moses" {
 		t.Errorf("expected the protocol cached, got %q", id)
+	}
+}
+
+// A measuring point is read like a device: by ids, once each, in chunks. One the
+// platform does not hold is a problem at the path of its asset, since the graph
+// mirror would otherwise fail whole over it.
+func TestAnUnknownMeasuringPointIsAProblemAtItsAsset(t *testing.T) {
+	repository := newRepositoryDouble()
+	catalog := checkingCatalog(t, repository)
+	problems, err := catalog.CheckReferences(context.Background(), "Bearer t", []AssetReference{
+		{Path: "a0", DeviceTypeId: "dt-2", DeviceId: "urn:device:picked", ThingId: "urn:thing:known"},
+		{Path: "a1", DeviceTypeId: "dt-2", DeviceId: "urn:device:picked", ThingId: "urn:thing:typo"},
+		//no measuring point named, nothing to report
+		{Path: "a2", DeviceTypeId: "dt-2", DeviceId: "urn:device:picked"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || problems[0].Path != "a1.external_thing_ref" {
+		t.Fatalf("expected one problem at a1.external_thing_ref, got %+v", problems)
+	}
+	if !strings.Contains(problems[0].Message, "urn:thing:typo") {
+		t.Errorf("the message has to name the measuring point, got %q", problems[0].Message)
+	}
+}
+
+func TestEveryDistinctMeasuringPointIsReadOnceInBoundedQueries(t *testing.T) {
+	repository := newRepositoryDouble()
+	catalog := checkingCatalog(t, repository)
+	assets := []AssetReference{}
+	//every measuring point on two assets: a meter swap names it twice
+	for i := 0; i < 2*maxIdsPerQuery+10; i++ {
+		thing := fmt.Sprintf("urn:thing:%d", i)
+		assets = append(assets,
+			AssetReference{Path: fmt.Sprintf("a%d", i), ThingId: thing},
+			AssetReference{Path: fmt.Sprintf("b%d", i), ThingId: thing})
+	}
+	problems, err := catalog.CheckReferences(context.Background(), "Bearer t", assets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	//none of them exists, and each asset reports its own
+	if len(problems) != len(assets) {
+		t.Errorf("expected a problem per asset, got %d for %d", len(problems), len(assets))
+	}
+	if len(repository.thingQueries) != 3 {
+		t.Errorf("expected 3 queries, got %d", len(repository.thingQueries))
+	}
+	seen := map[string]int{}
+	for _, query := range repository.thingQueries {
+		if len(query) > maxIdsPerQuery {
+			t.Errorf("a query carries %d ids, the bound is %d", len(query), maxIdsPerQuery)
+		}
+		for _, id := range query {
+			seen[id]++
+		}
+	}
+	if len(seen) != 2*maxIdsPerQuery+10 {
+		t.Errorf("expected every distinct measuring point read, got %d", len(seen))
+	}
+	for id, reads := range seen {
+		if reads != 1 {
+			t.Errorf("the measuring point %s was read %d times", id, reads)
+		}
+	}
+}
+
+func TestACheckWithoutMeasuringPointsReadsNoThings(t *testing.T) {
+	repository := newRepositoryDouble()
+	catalog := checkingCatalog(t, repository)
+	if _, err := catalog.CheckReferences(context.Background(), "Bearer t", []AssetReference{
+		{Path: "a0", DeviceTypeId: "dt-2", DeviceId: "urn:device:picked"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(repository.thingQueries) != 0 {
+		t.Errorf("expected no read of things, got %v", repository.thingQueries)
 	}
 }

@@ -111,6 +111,15 @@ type validator struct {
 	// repeat: both are node ids of the meter graph.
 	deviceRefs map[string]bool
 
+	// deviceThings holds the external_thing_ref of the first asset carrying each
+	// device, "" for none, so a later carrier that disagrees is reported.
+	deviceThings map[string]string
+
+	// thingRefs collects every external_thing_ref for a second pass: a measuring
+	// point is a node id of the location graph like a device ref and a zone id,
+	// and the asset it collides with may be named later in the document.
+	thingRefs []channelRef
+
 	// meterLists collects every asset's meter_parents for the same second pass,
 	// since a parent may be an asset defined later or a meter group.
 	meterLists []meterList
@@ -165,7 +174,7 @@ func (this *validator) claimId(path string, id string) {
 // Validate checks an environment for everything that would make it unusable or
 // ambiguous. It returns a *ValidationError listing every problem, or nil.
 func Validate(env Environment) error {
-	v := &validator{ids: map[string]string{}, channelByIds: map[string]Channel{}, assetSites: map[string]int{}, deviceRefs: map[string]bool{}}
+	v := &validator{ids: map[string]string{}, channelByIds: map[string]Channel{}, assetSites: map[string]int{}, deviceRefs: map[string]bool{}, deviceThings: map[string]string{}}
 
 	if strings.TrimSpace(env.Name) == "" {
 		v.fail("name", "must not be empty")
@@ -226,6 +235,24 @@ func Validate(env Environment) error {
 			continue
 		}
 		v.fail(ref.path, "the scale key %q is neither in context nor driven by a context source; a scale nobody writes reads as one, so the programme would run unscaled while the document says otherwise", ref.id)
+	}
+
+	// thingRefs: a measuring point takes the place of its device in the graph,
+	// so its id lands in the same id space as the device refs and the zone ids.
+	// A collision does not fail the mirror, it misdirects it: the node of the
+	// id's first owner stands, and the submetered_by and feeds_into of the
+	// loser attach to it - edges the document never asked for, at an asset that
+	// never named the target. Real ids cannot collide, the device-repository
+	// mints urn:infai:ses:thing: against urn:infai:ses:device:, which is why
+	// this is a refusal and not a rule the mirror works around.
+	for _, ref := range v.thingRefs {
+		if v.deviceRefs[ref.id] {
+			v.fail(ref.path, "is the external_ref of an asset: a measuring point and a device are both node ids of the graph and need distinct ids")
+			continue
+		}
+		if previous, taken := v.ids[ref.id]; taken {
+			v.fail(ref.path, "is already used at %v: a measuring point is a node id of the graph and must not repeat an id of this document", previous)
+		}
 	}
 
 	// submeterRefs: a target has to exist as an asset - a zone or channel id is
@@ -339,9 +366,11 @@ func (this *validator) checkAsset(path string, asset Asset, site int) {
 	}
 	this.checkExternalId(path+".external_type_id", asset.ExternalTypeId)
 	this.checkExternalId(path+".external_ref", asset.ExternalRef)
+	this.checkExternalId(path+".external_thing_ref", asset.ExternalThingRef)
 	if asset.ExternalRef != "" {
 		this.deviceRefs[asset.ExternalRef] = true
 	}
+	this.checkMeasuringPoint(path, asset)
 	this.checkStates(path+".initial_states", asset.InitialStates)
 
 	if asset.SubmeteredBy != "" {
@@ -664,6 +693,40 @@ func (this *validator) checkTimelineValue(path string, field TimelineField, valu
 		this.checkThreshold(path, value)
 	default:
 		this.checkFinite(path, value)
+	}
+}
+
+// checkMeasuringPoint holds the two rules of external_thing_ref that one asset
+// decides on its own, and collects the ref for the collision pass that needs
+// the whole document.
+//
+// A measuring point without a device is refused because the device is what
+// publishes: the mirror only swaps the device's node for the thing's, so an
+// asset without a device would leave the thing with nothing behind it.
+//
+// Two assets on one device have to agree on the measuring point. The mirror
+// writes one node per device, the first carrier's, and a second carrier that
+// named no thing would not be reflected in it - or, worse, the same device
+// would be a node of its own next to the thing, and the device-repository
+// refuses a graph holding a thing together with a device that is linked to it.
+func (this *validator) checkMeasuringPoint(path string, asset Asset) {
+	if asset.ExternalThingRef != "" && asset.ExternalRef == "" {
+		this.fail(path+".external_thing_ref", "needs an external_ref: the device publishes, the measuring point only takes its place in the graph")
+	}
+	if asset.ExternalThingRef != "" {
+		this.thingRefs = append(this.thingRefs, channelRef{path: path + ".external_thing_ref", id: asset.ExternalThingRef})
+	}
+	if asset.ExternalRef == "" {
+		return
+	}
+	if first, seen := this.deviceThings[asset.ExternalRef]; seen && first != asset.ExternalThingRef {
+		if first == "" {
+			this.fail(path+".external_thing_ref", "the device %q is carried by another asset without a measuring point, so this asset must not name one either", asset.ExternalRef)
+		} else {
+			this.fail(path+".external_thing_ref", "the device %q is carried by another asset with the measuring point %q, so this asset has to name the same one", asset.ExternalRef, first)
+		}
+	} else if !seen {
+		this.deviceThings[asset.ExternalRef] = asset.ExternalThingRef
 	}
 }
 

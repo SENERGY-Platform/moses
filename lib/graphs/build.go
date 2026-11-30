@@ -119,9 +119,26 @@ func Build(env domain.Environment) models.Graph {
 	return graph
 }
 
-// externalRefs maps the id of every asset that has a platform device to that
-// device, so addZone can resolve a submetered_by target without caring where in
-// the tree that target sits relative to the asset being mapped right now.
+// resourceOf is the platform resource an asset is represented by in the graph,
+// which is also the id of its node: the measuring point where the asset names
+// one, the device otherwise.
+//
+// The device stays attached and keeps publishing in the first case; it only has
+// no node, because the device-repository refuses a graph holding a thing
+// together with a device that is, or ever was, linked to it.
+func resourceOf(asset domain.Asset) (string, models.GraphResourceType) {
+	if asset.ExternalThingRef != "" {
+		return asset.ExternalThingRef, models.GraphResourceTypeThing
+	}
+	return asset.ExternalRef, models.GraphResourceTypeDevice
+}
+
+// externalRefs maps the id of every asset that has a platform device to the id
+// of the node the asset has in the graph - its device, or its measuring point
+// where it names one - so addZone can resolve a submetered_by target without
+// caring where in the tree that target sits relative to the asset being mapped
+// right now, and so an edge attaches at the measuring point instead of the
+// device that no longer has a node.
 //
 // An asset without a device contributes no entry, which makes a lookup miss and
 // a deviceless target the same answer - "" - and rightly so: neither has a node
@@ -133,7 +150,7 @@ func externalRefs(env domain.Environment) map[string]string {
 		for _, zone := range zones {
 			for _, asset := range zone.Assets {
 				if asset.Id != "" && asset.ExternalRef != "" {
-					refs[asset.Id] = asset.ExternalRef
+					refs[asset.Id], _ = resourceOf(asset)
 				}
 			}
 			walk(zone.Zones)
@@ -383,25 +400,26 @@ func addZone(graph *models.Graph, taken map[string]bool, zone domain.Zone, paren
 		if asset.ExternalRef == "" {
 			continue
 		}
-		if !taken[asset.ExternalRef] {
-			taken[asset.ExternalRef] = true
+		ref, resourceType := resourceOf(asset)
+		if !taken[ref] {
+			taken[ref] = true
 			graph.Nodes = append(graph.Nodes, models.Node{
-				Id:           asset.ExternalRef,
-				ResourceId:   asset.ExternalRef,
-				ResourceType: models.GraphResourceTypeDevice,
+				Id:           ref,
+				ResourceId:   ref,
+				ResourceType: resourceType,
 				Attributes:   named(asset.Name),
 			})
-			devices.first(asset.ExternalRef, nodeId)
+			devices.first(ref, nodeId)
 		}
 		// deliberately not part of the branch above: a second asset on the same
 		// device contributes no node, but its submetered_by is a statement
 		// about that device all the same and would otherwise be lost to the
 		// order the assets happen to appear in.
-		if target := refs[asset.SubmeteredBy]; asset.SubmeteredBy != "" && target != "" && target != asset.ExternalRef {
-			devices.want(asset.ExternalRef, target)
+		if target := refs[asset.SubmeteredBy]; asset.SubmeteredBy != "" && target != "" && target != ref {
+			devices.want(ref, target)
 		}
-		if target := refs[asset.FeedsInto]; asset.FeedsInto != "" && target != "" && target != asset.ExternalRef {
-			devices.feed(asset.ExternalRef, target)
+		if target := refs[asset.FeedsInto]; asset.FeedsInto != "" && target != "" && target != ref {
+			devices.feed(ref, target)
 		}
 	}
 	for _, sub := range zone.Zones {
