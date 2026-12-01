@@ -154,7 +154,7 @@ func tokenFor(userId string) string {
 		panic(err)
 	}
 	encode := func(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
-	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + ".signature"
+	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + "." + encode([]byte("signature"))
 }
 
 // adminTokenFor is tokenFor plus the admin realm role, which is what the
@@ -168,7 +168,7 @@ func adminTokenFor(userId string) string {
 		panic(err)
 	}
 	encode := func(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
-	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + ".signature"
+	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + "." + encode([]byte("signature"))
 }
 
 func doAsAdmin(t *testing.T, router *gin.Engine, method string, path string, userId string) *httptest.ResponseRecorder {
@@ -866,11 +866,13 @@ func storeOwnedBy(owner string) *fakeEnvironments {
 
 // TRUST BOUNDARY, BY DESIGN: the signature is never checked, because the api
 // gateway checks it before a request reaches this service. A token whose
-// signature is pure garbage is therefore accepted and owns its subject's data.
+// signature is garbage is therefore accepted and owns its subject's data.
 // Keep this test: it is the executable statement of where verification happens.
+// Since the shared library parses with golang-jwt v5 the signature segment has
+// to be base64url, so the garbage here decodes but signs nothing.
 func TestATokenWithAGarbageSignatureIsAcceptedBecauseTheGatewayVerifies(t *testing.T) {
 	garbage := "Bearer " + encodeTokenSegment(`{"alg":"RS256","typ":"JWT"}`) + "." +
-		encodeTokenSegment(`{"sub":"user-a","realm_access":{"roles":["user"]}}`) + ".!!!!not-base64-at-all!!!!"
+		encodeTokenSegment(`{"sub":"user-a","realm_access":{"roles":["user"]}}`) + "." + encodeTokenSegment("not a signature at all")
 
 	response := doWithAuthorization(t, testRouter(storeOwnedBy("user-a")), "GET", "/environments", garbage)
 	if response.Code != http.StatusOK {
@@ -993,8 +995,10 @@ func TestWhatTheSharedTokenLibraryChangedAboutTheAcceptedHeaderShape(t *testing.
 		{"a bare token without a scheme is accepted now", validHeader + "." + validPayload + ".sig", http.StatusOK},
 		{"a lower cased bearer prefix is accepted", "bearer " + validHeader + "." + validPayload + ".sig", http.StatusOK},
 		{"a scheme other than bearer is refused now", "Basic " + validHeader + "." + validPayload + ".sig", http.StatusBadRequest},
-		// the signature segment is never decoded, so trailing junk in it passes
-		{"junk after the signature is accepted now", "Bearer " + validHeader + "." + validPayload + ".sig extra", http.StatusOK},
+		// golang-jwt v5 decodes the signature segment without verifying it, so
+		// junk in it that is not base64url is refused
+		{"junk after the signature is refused now", "Bearer " + validHeader + "." + validPayload + ".sig extra", http.StatusBadRequest},
+		{"a signature that is not base64url is refused now", "Bearer " + validHeader + "." + validPayload + ".!!!!", http.StatusBadRequest},
 		// lib/jwt never looked at the header segment at all
 		{"a malformed header segment is refused now", "Bearer @@@." + validPayload + ".sig", http.StatusBadRequest},
 	}

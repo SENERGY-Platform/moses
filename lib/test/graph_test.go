@@ -237,5 +237,5 @@ func userToken(userId string) string {
 		panic(err)
 	}
 	encode := func(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
-	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + ".signature"
+	return "Bearer " + encode([]byte(`{"alg":"none"}`)) + "." + encode(payload) + "." + encode([]byte("signature"))
 }

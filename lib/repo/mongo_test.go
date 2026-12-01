@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	dockercontainer "github.com/moby/moby/api/types/container"
 	"log"
 	"os"
 	"reflect"
@@ -71,6 +72,11 @@ func startMongo() (string, error) {
 					wait.ForListeningPort("27017/tcp"),
 				),
 				Tmpfs: map[string]string{"/data/db": "rw"},
+				// every test gets its own database; with the daemon's default of
+				// 1024 open files mongod aborts with EMFILE before the suite ends
+				HostConfigModifier: func(hostConfig *dockercontainer.HostConfig) {
+					hostConfig.Ulimits = []*dockercontainer.Ulimit{{Name: "nofile", Soft: 64000, Hard: 64000}}
+				},
 			},
 			Started: true,
 		})

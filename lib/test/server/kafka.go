@@ -19,13 +19,14 @@ package server
 import (
 	"context"
 	"fmt"
+	dockercontainer "github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"log"
 	"math"
 	"net"
 	"strconv"
 	"sync"
 
-	"github.com/docker/go-connections/nat"
 	"github.com/testcontainers/testcontainers-go"
 	kafka_test "github.com/testcontainers/testcontainers-go/modules/kafka"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -60,7 +61,13 @@ func Kafka(ctx context.Context, wg *sync.WaitGroup) (hostKafkaUrl string, contai
 	log.Println("host kafka url: ", hostKafkaUrl)
 
 	c, err := kafka_test.Run(ctx, "confluentinc/confluent-local:7.5.0",
-		testcontainers.WithExposedPorts(strconv.Itoa(kafkaport)+":9093/tcp", strconv.Itoa(hostport)+":9095/tcp"),
+		testcontainers.WithExposedPorts("9093/tcp", "9095/tcp"),
+		testcontainers.WithHostConfigModifier(func(hostConfig *dockercontainer.HostConfig) {
+			hostConfig.PortBindings = network.PortMap{
+				network.MustParsePort("9093/tcp"): {{HostPort: strconv.Itoa(kafkaport)}},
+				network.MustParsePort("9095/tcp"): {{HostPort: strconv.Itoa(hostport)}},
+			}
+		}),
 		testcontainers.WithEnv(
 			map[string]string{
 				"KAFKA_LISTENERS":                                "PLAINTEXT://0.0.0.0:9093,BROKER://0.0.0.0:9092,CONTROLLER://0.0.0.0:9094,HOST://0.0.0.0:9095",
@@ -125,7 +132,7 @@ func GetFreePort() (int, error) {
 }
 
 func copyStarterScript(ctx context.Context, c testcontainers.Container, containerKafkaUrl string, hostKafkaUrl string) error {
-	const publicPort = nat.Port("9093/tcp")
+	const publicPort = "9093/tcp"
 	const starterScript = "/usr/sbin/testcontainers_start.sh"
 	// starterScript {
 	const starterScriptContent = `#!/bin/bash
