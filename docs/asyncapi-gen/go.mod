@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/SENERGY-Platform/moses v0.0.0-00010101000000-000000000000
-	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261201110531-5ab657f248b1
+	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261202095957-931d8f56c675
 	github.com/swaggest/go-asyncapi v0.8.0
 )
 
