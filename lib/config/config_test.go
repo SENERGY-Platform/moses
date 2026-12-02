@@ -328,6 +328,10 @@ func TestLoadConfigLocationLoadsTheShippedConfigJson(t *testing.T) {
 	if len(config.KafkaTopicConfigs) == 0 {
 		t.Error("KafkaTopicConfigs: expected the shipped topic configs, got none")
 	}
+	// one dead partition must not take every channel down with it (SNRGY-4698)
+	if config.FatalKafkaError {
+		t.Error("FatalKafkaError: expected the shipped config to keep running on a failed kafka write")
+	}
 	// state_flush_interval is a json number as well, for the same reason
 	if config.StateFlushInterval != 5*time.Second {
 		t.Errorf("StateFlushInterval: expected 5s from state_flush_interval=5000000000, got %v", config.StateFlushInterval)

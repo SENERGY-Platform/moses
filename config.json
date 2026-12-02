@@ -27,7 +27,7 @@
     "kafka_url":"kafka.kafka:9092",
 
     "kafka_group_name":"moses",
-    "fatal_kafka_error":true,
+    "fatal_kafka_error":false,
 
     "gateway_log_topic": "gateway_log",
     "device_log_topic":  "device_log",

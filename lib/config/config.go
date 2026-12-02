@@ -99,6 +99,10 @@ type Config struct {
 	// count is clamped to 256.
 	PublishWorkers int `json:"publish_workers" env_var:"PUBLISH_WORKERS"`
 
+	// FatalKafkaError ends the process on any failed kafka write. Off by default:
+	// a partition without a leader stays that way until its broker is back, so a
+	// restart cannot help, and every other channel would go down with it. A failed
+	// publish is counted as failed instead (SNRGY-4698).
 	KafkaUrl           string `json:"kafka_url" env_var:"KAFKA_URL"`
 	KafkaResponseTopic string `json:"kafka_response_topic" env_var:"KAFKA_RESPONSE_TOPIC"`
 	KafkaGroupName     string `json:"kafka_group_name" env_var:"KAFKA_GROUP_NAME"`
