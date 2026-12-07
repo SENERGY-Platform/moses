@@ -200,6 +200,16 @@ type Asset struct {
 	// make, and the platform has to know it before the document is written.
 	ExternalThingRef string `json:"external_thing_ref,omitempty" bson:"external_thing_ref,omitempty"`
 
+	// OutsideGraph keeps the asset out of the mirrored graph without detaching
+	// its device: the device publishes and may be linked to a thing that is
+	// kept outside the graph, so it has no node of its own, and no asset naming
+	// it in submetered_by or feeds_into finds a node to attach to. It needs an
+	// external_ref, since it is the device that publishes, and excludes
+	// external_thing_ref, which asks for a node of the thing instead.
+	//
+	// Set by the author of the document, like external_thing_ref.
+	OutsideGraph bool `json:"outside_graph,omitempty" bson:"outside_graph,omitempty"`
+
 	// ExternalManaged tells a device moses created for this asset apart from one
 	// the user picked and attached to it. Only a managed device is deleted again
 	// when the asset or environment disappears; a picked device is platform

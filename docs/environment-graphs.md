@@ -27,6 +27,7 @@ lives in `lib/graphs`, as a pure function, and is:
 | a top level zone | an edge to the node `root` |
 | an asset with an `external_ref` | a node with `resource_type: device`, id and `resource_id` = the device id, `name` attribute = asset name |
 | an asset with an `external_thing_ref` | a node with `resource_type: thing`, id and `resource_id` = the thing id, `name` attribute = asset name, **instead of** the device node - see "A measuring point instead of a device" |
+| an asset with `outside_graph: true` | no node and no edge, like an asset without a device - see "An asset kept outside the graph" |
 | an asset's zone, or the device of the asset named by `submetered_by` | an edge from the device node to that node - see `docs/submetering.md` for the five cases that fall back to the zone |
 
 ## The four conventions that are contract
@@ -52,6 +53,20 @@ simulation, a computed total, a placeholder for something not yet provisioned -
 and there is nothing behind it a consumer of the graph could read. Assets
 without a device are therefore left out; the zone they sit in is still there,
 so nothing disappears from the structure.
+
+## An asset kept outside the graph
+
+An asset with `outside_graph: true` keeps its device attached and publishing,
+but the mirror writes no node for it and no edge leaves it. The field is
+optional, set by the author of the document, needs the asset's `external_ref`
+and excludes `external_thing_ref`: a thing asks for a node, this asks for none.
+Both combinations are refused with `400` at the asset's `outside_graph`, and so
+are two assets on one device that disagree on the flag: the mirror writes one
+node per device, so a carrier without the flag would bring the node back.
+
+An asset naming it in `submetered_by` or `feeds_into` finds no node to attach
+to and falls back to its zone, as for a target without a device - see
+`docs/submetering.md`.
 
 ## A measuring point instead of a device
 

@@ -1821,6 +1821,10 @@
                 "name": {
                     "type": "string"
                 },
+                "outside_graph": {
+                    "description": "OutsideGraph keeps the asset out of the mirrored graph without detaching\nits device: the device publishes and may be linked to a thing that is\nkept outside the graph, so it has no node of its own, and no asset naming\nit in submetered_by or feeds_into finds a node to attach to. It needs an\nexternal_ref, since it is the device that publishes, and excludes\nexternal_thing_ref, which asks for a node of the thing instead.\n\nSet by the author of the document, like external_thing_ref.",
+                    "type": "boolean"
+                },
                 "submetered_by": {
                     "description": "SubmeteredBy names, by asset id, the asset whose device meters this one\ntoo: what that asset reads already contains what this one draws or\nproduces. Empty is the ordinary case and means this asset attaches to its\nzone in the mirrored graph, the behavior of every document stored before\nthis field existed.\n\nUnlike ExternalManaged and ExternalRef, this is authoring, not\nreconciliation: nothing on the platform is read back to correct a wrong\nvalue, so a bad value only misrepresents this simulation's own meter tree.",
                     "type": "string"

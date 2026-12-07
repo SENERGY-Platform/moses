@@ -115,6 +115,10 @@ type validator struct {
 	// device, "" for none, so a later carrier that disagrees is reported.
 	deviceThings map[string]string
 
+	// deviceOutside holds outside_graph of the first asset carrying each device,
+	// so a later carrier that disagrees is reported.
+	deviceOutside map[string]bool
+
 	// thingRefs collects every external_thing_ref for a second pass: a measuring
 	// point is a node id of the location graph like a device ref and a zone id,
 	// and the asset it collides with may be named later in the document.
@@ -174,7 +178,7 @@ func (this *validator) claimId(path string, id string) {
 // Validate checks an environment for everything that would make it unusable or
 // ambiguous. It returns a *ValidationError listing every problem, or nil.
 func Validate(env Environment) error {
-	v := &validator{ids: map[string]string{}, channelByIds: map[string]Channel{}, assetSites: map[string]int{}, deviceRefs: map[string]bool{}, deviceThings: map[string]string{}}
+	v := &validator{ids: map[string]string{}, channelByIds: map[string]Channel{}, assetSites: map[string]int{}, deviceRefs: map[string]bool{}, deviceThings: map[string]string{}, deviceOutside: map[string]bool{}}
 
 	if strings.TrimSpace(env.Name) == "" {
 		v.fail("name", "must not be empty")
@@ -713,6 +717,12 @@ func (this *validator) checkMeasuringPoint(path string, asset Asset) {
 	if asset.ExternalThingRef != "" && asset.ExternalRef == "" {
 		this.fail(path+".external_thing_ref", "needs an external_ref: the device publishes, the measuring point only takes its place in the graph")
 	}
+	if asset.OutsideGraph && asset.ExternalRef == "" {
+		this.fail(path+".outside_graph", "needs an external_ref: the device publishes, the flag only keeps it out of the graph")
+	}
+	if asset.OutsideGraph && asset.ExternalThingRef != "" {
+		this.fail(path+".outside_graph", "excludes external_thing_ref: the asset either has the measuring point's node or none")
+	}
 	if asset.ExternalThingRef != "" {
 		this.thingRefs = append(this.thingRefs, channelRef{path: path + ".external_thing_ref", id: asset.ExternalThingRef})
 	}
@@ -727,6 +737,11 @@ func (this *validator) checkMeasuringPoint(path string, asset Asset) {
 		}
 	} else if !seen {
 		this.deviceThings[asset.ExternalRef] = asset.ExternalThingRef
+	}
+	if first, seen := this.deviceOutside[asset.ExternalRef]; seen && first != asset.OutsideGraph {
+		this.fail(path+".outside_graph", "the device %q is carried by another asset with outside_graph %t, so this asset has to agree: the mirror writes one node per device", asset.ExternalRef, first)
+	} else if !seen {
+		this.deviceOutside[asset.ExternalRef] = asset.OutsideGraph
 	}
 }
 

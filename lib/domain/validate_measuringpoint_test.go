@@ -126,3 +126,54 @@ func TestValidateRejectsAMeasuringPointThatRepeatsAnIdOfTheDocument(t *testing.T
 	env.Zones[0].Id = "urn:infai:ses:thing:abc"
 	assertHasPath(t, Validate(env), "zones[0].assets[0].external_thing_ref")
 }
+
+func TestValidateAcceptsAnAssetOutsideTheGraphWithADevice(t *testing.T) {
+	env := validEnvironment()
+	env.Zones[0].Assets[0].OutsideGraph = true
+	if err := Validate(env); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Without a device there is nothing to keep out of the graph: the flag would
+// do nothing.
+func TestValidateRejectsOutsideGraphWithoutADevice(t *testing.T) {
+	env := validEnvironment()
+	env.Zones[0].Assets[0].ExternalRef = ""
+	env.Zones[0].Assets[0].OutsideGraph = true
+	assertHasPath(t, Validate(env), "zones[0].assets[0].outside_graph")
+}
+
+// A measuring point asks for a node of the thing, the flag for no node.
+func TestValidateRejectsOutsideGraphTogetherWithAMeasuringPoint(t *testing.T) {
+	env := withMeasuringPoint()
+	env.Zones[0].Assets[0].OutsideGraph = true
+	assertHasPath(t, Validate(env), "zones[0].assets[0].outside_graph")
+}
+
+// The mirror has one node per device: a second carrier without the flag would
+// write the node the first one keeps out, in either order.
+func TestValidateRejectsTwoAssetsOnOneDeviceThatDisagreeOnOutsideGraph(t *testing.T) {
+	second := func(outside bool) Asset {
+		return Asset{
+			Id: "asset-meter-2", Name: "Hauptzähler Strom 2", Kind: AssetMeter,
+			ExternalRef: "urn:infai:ses:device:abc", ExternalTypeId: "urn:infai:ses:device-type:abc",
+			OutsideGraph: outside,
+		}
+	}
+	first := validEnvironment()
+	first.Zones[0].Assets[0].OutsideGraph = true
+	first.Zones[0].Assets = append(first.Zones[0].Assets, second(false))
+	assertHasPath(t, Validate(first), "zones[0].assets[1].outside_graph")
+
+	reverse := validEnvironment()
+	reverse.Zones[0].Assets = append(reverse.Zones[0].Assets, second(true))
+	assertHasPath(t, Validate(reverse), "zones[0].assets[1].outside_graph")
+
+	agreeing := validEnvironment()
+	agreeing.Zones[0].Assets[0].OutsideGraph = true
+	agreeing.Zones[0].Assets = append(agreeing.Zones[0].Assets, second(true))
+	if err := Validate(agreeing); err != nil {
+		t.Errorf("two carriers both outside the graph agree: %v", err)
+	}
+}

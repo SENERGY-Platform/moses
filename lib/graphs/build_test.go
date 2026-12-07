@@ -899,3 +899,49 @@ func TestAMeasuringPointIsNeverTheEndNode(t *testing.T) {
 		t.Error("the repository model was expected to refuse a thing as the end node")
 	}
 }
+
+// An asset kept outside the graph still has a device that publishes, but the
+// mirror writes no node for it and no edge leaves it.
+func TestAnAssetOutsideTheGraphHasNoNodeAndNoEdge(t *testing.T) {
+	env := nestedEnvironment()
+	env.Zones[0].Assets[0].OutsideGraph = true
+
+	graph := Build(env)
+
+	if _, ok := nodeById(graph, "urn:device:kompressor"); ok {
+		t.Error("an asset outside the graph must not become a node")
+	}
+	if n := edgesFrom(graph, "urn:device:kompressor"); n != 0 {
+		t.Errorf("expected no edge out of a device without a node, got %d", n)
+	}
+	//root, two zones, one device
+	if len(graph.Nodes) != 4 {
+		t.Errorf("expected 4 nodes, got %d: %+v", len(graph.Nodes), graph.Nodes)
+	}
+	if err := graph.Valid(); err != nil {
+		t.Errorf("the repository would refuse this graph: %v", err)
+	}
+}
+
+// What an asset outside the graph reads has no node an edge could attach to,
+// so an asset naming it in submetered_by or feeds_into falls back like it does
+// for a deviceless target.
+func TestAnAssetSubmeteredByOneOutsideTheGraphFallsBackToTheZone(t *testing.T) {
+	env := nestedEnvironment()
+	env.Zones[0].Zones[0].Assets[0].OutsideGraph = true
+	env.Zones[0].Assets[0].SubmeteredBy = "asset-zaehler"
+	env.Zones[0].Assets[0].FeedsInto = "asset-zaehler"
+
+	graph := Build(env)
+
+	edge, ok := edgeFrom(graph, "urn:device:kompressor")
+	if !ok {
+		t.Fatal("no edge out of the compressor")
+	}
+	if edge.ToNodeId != "zone-halle" {
+		t.Errorf("expected the fallback to the zone, got %q", edge.ToNodeId)
+	}
+	if n := edgesFrom(graph, "urn:device:kompressor"); n != 1 {
+		t.Errorf("expected exactly the zone edge, got %d", n)
+	}
+}

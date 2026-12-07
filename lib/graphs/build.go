@@ -140,16 +140,16 @@ func resourceOf(asset domain.Asset) (string, models.GraphResourceType) {
 // right now, and so an edge attaches at the measuring point instead of the
 // device that no longer has a node.
 //
-// An asset without a device contributes no entry, which makes a lookup miss and
-// a deviceless target the same answer - "" - and rightly so: neither has a node
-// an edge could attach to.
+// An asset without a device, or one kept outside the graph, contributes no
+// entry, which makes a lookup miss and a deviceless target the same answer -
+// "" - and rightly so: none of them has a node an edge could attach to.
 func externalRefs(env domain.Environment) map[string]string {
 	refs := map[string]string{}
 	var walk func(zones []domain.Zone)
 	walk = func(zones []domain.Zone) {
 		for _, zone := range zones {
 			for _, asset := range zone.Assets {
-				if asset.Id != "" && asset.ExternalRef != "" {
+				if asset.Id != "" && asset.ExternalRef != "" && !asset.OutsideGraph {
 					refs[asset.Id], _ = resourceOf(asset)
 				}
 			}
@@ -397,7 +397,10 @@ func addZone(graph *models.Graph, taken map[string]bool, zone domain.Zone, paren
 		// helper inside the simulation - a computed total, a placeholder - and
 		// carries nothing a consumer of the graph could read. A node for it
 		// would be a location with no data behind it.
-		if asset.ExternalRef == "" {
+		//
+		// an asset marked outside_graph is left out the same way: its device
+		// publishes, but the author keeps it out of the graph.
+		if asset.ExternalRef == "" || asset.OutsideGraph {
 			continue
 		}
 		ref, resourceType := resourceOf(asset)
