@@ -34,8 +34,8 @@ github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523 h1:+Gnt
 github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523/go.mod h1:5B2cSnYKuAmeco4mJPhY5eVO+oMqXLmnl9wxh1G7e9E=
 github.com/SENERGY-Platform/permissions-v2 v1.2.1 h1:lwVZNQuFrlqOHDLINYHU5Jo/vy1IUJK19J2L8qJ366M=
 github.com/SENERGY-Platform/permissions-v2 v1.2.1/go.mod h1:w+dan5zqy4/Qtp2kjXqf7djHBE/1WT5TIhXTnqsYpMM=
-github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209100820-7af0c1c80b32 h1:Z+5bKWd/ooYUREk5Zl7/YuI1bZewbu/Gbv6WU5h38TY=
-github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209100820-7af0c1c80b32/go.mod h1:gpekVy9rO47kmAHz/oE9YeIV0YRYqxeoBbh2tN1nSfk=
+github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209104112-ef5de26dd393 h1:Su5Y8WvJfnUmQ/I9WHDed8LPskAMiN4EEW6ShE75LPU=
+github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209104112-ef5de26dd393/go.mod h1:gpekVy9rO47kmAHz/oE9YeIV0YRYqxeoBbh2tN1nSfk=
 github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec h1:F8QpTHrZjPXNNQu6LqttZn3Lkw+exud00z8YiGmURH0=
 github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec/go.mod h1:dASBk5BzLBrjcR5pG2+x6jihClnOH+BFKt5IAAgnLQo=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
