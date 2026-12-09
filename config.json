@@ -38,6 +38,7 @@
     "platform_http_timeout":10000000000,
     "auth_client_id":"",
     "auth_client_secret":"",
+    "auth_assertion_keys":"",
     "auth_expiration_time_buffer":1,
     "auth_endpoint":"http://keycloak:8080",
     "debug":false,

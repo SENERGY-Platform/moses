@@ -79,6 +79,7 @@ func New(config config.Config, ctx context.Context) (err error) {
 		JwtPrivateKey:            config.JwtPrivateKey.Value(),
 		JwtIssuer:                config.JwtIssuer,
 		AuthClientSecret:         config.AuthClientSecret.Value(),
+		AuthAssertionKeys:        config.AuthAssertionKeys.Value(),
 		AuthClientId:             config.AuthClientId,
 		AuthEndpoint:             config.AuthEndpoint,
 		DeviceManagerUrl:         config.DeviceManagerUrl,

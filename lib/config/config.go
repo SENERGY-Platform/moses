@@ -123,6 +123,7 @@ type Config struct {
 	//string and remains readable in diagnostics. Only the secret is masked.
 	AuthClientId             string                 `json:"auth_client_id" env_var:"AUTH_CLIENT_ID"`
 	AuthClientSecret         sb_config_types.Secret `json:"auth_client_secret" env_var:"AUTH_CLIENT_SECRET"`
+	AuthAssertionKeys        sb_config_types.Secret `json:"auth_assertion_keys" env_var:"AUTH_ASSERTION_KEYS"`
 	AuthExpirationTimeBuffer float64                `json:"auth_expiration_time_buffer" env_var:"AUTH_EXPIRATION_TIME_BUFFER"`
 	AuthEndpoint             string                 `json:"auth_endpoint" env_var:"AUTH_ENDPOINT"`
 

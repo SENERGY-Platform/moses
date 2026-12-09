@@ -387,6 +387,7 @@ func TestConfigFieldsMapToTheExpectedEnvironmentVariableNames(t *testing.T) {
 		"AsyncFlushMessages":        "ASYNC_FLUSH_MESSAGES",
 		"AsyncPgThreadMax":          "ASYNC_PG_THREAD_MAX",
 		"AuthClientId":              "AUTH_CLIENT_ID",
+		"AuthAssertionKeys":         "AUTH_ASSERTION_KEYS",
 		"AuthClientSecret":          "AUTH_CLIENT_SECRET",
 		"AuthEndpoint":              "AUTH_ENDPOINT",
 		"AuthExpirationTimeBuffer":  "AUTH_EXPIRATION_TIME_BUFFER",
@@ -493,6 +494,7 @@ func TestTheVariablesSetByTheDeploymentArriveInTheConfig(t *testing.T) {
 	t.Setenv("AUTH_ENDPOINT", "http://keycloak.keycloak:8080")
 	t.Setenv("AUTH_CLIENT_ID", "moses")
 	t.Setenv("AUTH_CLIENT_SECRET", "6d0a5f11-1f4f-4a1c-9c07-9f8f0f0f0f0f")
+	t.Setenv("AUTH_ASSERTION_KEYS", "assertion-keys-fixture-value")
 	t.Setenv("PERMISSIONS_V2_URL", "http://permv2.permissions:8080")
 	t.Setenv("DEVICE_MANAGER_URL", "http://device-manager.device-management:8080")
 	t.Setenv("DEVICE_REPO_URL", "http://device-repository.device-management:8080")
@@ -544,6 +546,9 @@ func TestTheVariablesSetByTheDeploymentArriveInTheConfig(t *testing.T) {
 	}
 	if config.AuthClientSecret.Value() != "6d0a5f11-1f4f-4a1c-9c07-9f8f0f0f0f0f" {
 		t.Errorf("AuthClientSecret: got %q", config.AuthClientSecret.Value())
+	}
+	if config.AuthAssertionKeys.Value() != "assertion-keys-fixture-value" {
+		t.Errorf("AuthAssertionKeys: got %q", config.AuthAssertionKeys.Value())
 	}
 	if config.PermissionsV2Url != "http://permv2.permissions:8080" {
 		t.Errorf("PermissionsV2Url: got %q", config.PermissionsV2Url)
@@ -1149,7 +1154,7 @@ func TestTheSecretTypedFieldsOfConfigAreTheExpectedOnes(t *testing.T) {
 			actual = append(actual, configType.Field(index).Name)
 		}
 	}
-	expected := []string{"MongoUrl", "MongoPassword", "AuthClientSecret", "JwtPrivateKey", "PostgresUser", "PostgresPw"}
+	expected := []string{"MongoUrl", "MongoPassword", "AuthClientSecret", "AuthAssertionKeys", "JwtPrivateKey", "PostgresUser", "PostgresPw"}
 	if !reflect.DeepEqual(actual, expected) {
 		t.Errorf("expected secret fields %v, got %v", expected, actual)
 	}
