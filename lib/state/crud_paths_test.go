@@ -497,10 +497,10 @@ func TestDeleteWorldAfterShutdownIsRefused(t *testing.T) {
 	}
 }
 
-// CreateDeviceByType asks the device manager outside the lock and then puts
+// CreateDeviceByType asks the device-repository outside the lock and then puts
 // the device into the world it re-reads under the lock.
 func TestCreateDeviceByTypeAddsTheDeviceToTheCurrentWorld(t *testing.T) {
-	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	deviceRepository := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/device-types/"):
 			_, _ = w.Write([]byte(`{"id":"dt","services":[{"id":"external-service","name":"svc"}]}`))
@@ -510,9 +510,9 @@ func TestCreateDeviceByTypeAddsTheDeviceToTheCurrentWorld(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
-	t.Cleanup(manager.Close)
+	t.Cleanup(deviceRepository.Close)
 	repo, store := pathTestRepo(t)
-	repo.Config.DeviceManagerUrl = manager.URL
+	repo.Config.DeviceRepoUrl = deviceRepository.URL
 	result, access, exists, err := repo.CreateDeviceByType(context.Background(), crudToken, CreateDeviceByTypeRequest{DeviceTypeId: "dt", Room: "r", Name: "typed"})
 	if err != nil {
 		t.Fatal(err)

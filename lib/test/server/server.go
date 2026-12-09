@@ -69,7 +69,6 @@ func New(ctx context.Context, wg *sync.WaitGroup, startConfig config.Config, key
 		return config, err
 	}
 	config.DeviceRepoUrl = "http://localhost:" + repoHostPort
-	config.DeviceManagerUrl = config.DeviceRepoUrl
 
 	memcachedHostPort, _, err := Memcached(ctx, wg)
 	if err != nil {

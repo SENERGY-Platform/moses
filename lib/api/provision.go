@@ -210,7 +210,7 @@ func deleteDevices(ctx context.Context, catalog DeviceCatalog, token sc_jwt.Toke
 	deleted := 0
 	for _, device := range obsolete {
 		//a device that is already gone is not a failure: the catalog reports the
-		//device-manager's 404 as success, so a retry after a partial cleanup and
+		//device-repository's 404 as success, so a retry after a partial cleanup and
 		//a device somebody removed by hand both land here
 		if err := catalog.DeleteDevice(ctx, token.Jwt(), device.deviceId); err != nil {
 			util.Logger.Warn("unable to delete the platform device of a removed asset", attributes.ErrorKey, err,
@@ -236,8 +236,8 @@ type managedRename struct {
 // renamedDevices lists the devices moses created whose asset carries a different
 // name in the document about to be stored. A picked device is never among them,
 // nor a device two assets reference (either name would be a guess), nor one this
-// request just created (created): the device-manager already has the new name,
-// and the read-back would go through the device-repository, which trails it.
+// request just created (created): the device-repository already has the new name,
+// and its read-back can trail the write.
 // The predecessor is looked up like reconcileManagedFlags does, duplicate stored
 // ids excluded, so a duplicate id never decides which name a device gets.
 func renamedDevices(existing *domain.Environment, env *domain.Environment, created []managedDevice) []managedRename {

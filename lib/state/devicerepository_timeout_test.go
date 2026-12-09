@@ -38,9 +38,9 @@ const (
 	callGiveUp           = 5 * time.Second
 )
 
-// hangingManager accepts every request and never answers it; it records the
+// hangingDeviceRepository accepts every request and never answers it; it records the
 // method and path of each. The handler ends when the client gives up.
-func hangingManager(t *testing.T, answer func(w http.ResponseWriter, r *http.Request) bool) (*httptest.Server, chan string) {
+func hangingDeviceRepository(t *testing.T, answer func(w http.ResponseWriter, r *http.Request) bool) (*httptest.Server, chan string) {
 	t.Helper()
 	release := make(chan struct{})
 	requests := make(chan string, 16)
@@ -74,7 +74,7 @@ func within[T any](t *testing.T, call func() T) (T, time.Duration) {
 	case result := <-done:
 		return result, time.Since(started)
 	case <-time.After(callGiveUp):
-		t.Fatalf("the call is still waiting for the device-manager after %v", callGiveUp)
+		t.Fatalf("the call is still waiting for the device-repository after %v", callGiveUp)
 		var zero T
 		return zero, 0
 	}
@@ -85,12 +85,12 @@ func isTimeout(err error) bool {
 	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
-// Against a device-manager that never answers, a read ends at the read timeout
+// Against a device-repository that never answers, a read ends at the read timeout
 // and a write at its own, longer bound.
-func TestADeviceManagerThatNeverAnswersEndsAtTheBoundOfTheCall(t *testing.T) {
-	server, _ := hangingManager(t, nil)
+func TestADeviceRepositoryThatNeverAnswersEndsAtTheBoundOfTheCall(t *testing.T) {
+	server, _ := hangingDeviceRepository(t, nil)
 	repo := &StateRepo{externalWriteTimeout: shortWriteBound}
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	repo.Config.PlatformHttpTimeout = shortPlatformTimeout
 
 	bounds := map[string]time.Duration{"device type": shortPlatformTimeout, "device types": shortPlatformTimeout, "create": shortWriteBound, "delete": shortWriteBound}
@@ -127,9 +127,9 @@ func TestADeviceManagerThatNeverAnswersEndsAtTheBoundOfTheCall(t *testing.T) {
 
 // The shared read client lib.New sets wins over the configured timeout.
 func TestTheSharedPlatformClientIsUsedWhenSet(t *testing.T) {
-	server, _ := hangingManager(t, nil)
+	server, _ := hangingDeviceRepository(t, nil)
 	repo := &StateRepo{PlatformClients: platformhttp.Clients{Read: &http.Client{Timeout: shortPlatformTimeout}}}
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	repo.Config.PlatformHttpTimeout = time.Hour
 
 	err, _ := within(t, func() error {
@@ -142,9 +142,9 @@ func TestTheSharedPlatformClientIsUsedWhenSet(t *testing.T) {
 }
 
 // A read gives up with the caller; a write is sent even for a caller that left,
-// since the device-manager may apply it anyway and only the answer tells.
+// since the device-repository may apply it anyway and only the answer tells.
 func TestOnlyTheReadsFollowTheCancellationOfTheCaller(t *testing.T) {
-	server, requests := hangingManager(t, func(w http.ResponseWriter, r *http.Request) bool {
+	server, requests := hangingDeviceRepository(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Method == http.MethodGet {
 			return false
 		}
@@ -152,7 +152,7 @@ func TestOnlyTheReadsFollowTheCancellationOfTheCaller(t *testing.T) {
 		return true
 	})
 	repo := &StateRepo{}
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	repo.Config.PlatformHttpTimeout = callGiveUp
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -164,7 +164,7 @@ func TestOnlyTheReadsFollowTheCancellationOfTheCaller(t *testing.T) {
 	select {
 	case <-requests:
 	case <-time.After(callGiveUp):
-		t.Fatal("the read never reached the device-manager")
+		t.Fatal("the read never reached the device-repository")
 	}
 	cancel()
 	select {
@@ -192,13 +192,13 @@ type createResult struct {
 	err    error
 }
 
-// A hanging device-manager fails CreateDeviceByType like any other device-manager
+// A hanging device-repository fails CreateDeviceByType like any other device-repository
 // error, whichever of its two calls hangs, and the world stays as it was: the read
 // at the read timeout, the write at its bound.
-func TestCreateDeviceByTypeFailsOnAHangingDeviceManager(t *testing.T) {
+func TestCreateDeviceByTypeFailsOnAHangingDeviceRepository(t *testing.T) {
 	for _, hanging := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(hanging, func(t *testing.T) {
-			server, _ := hangingManager(t, func(w http.ResponseWriter, r *http.Request) bool {
+			server, _ := hangingDeviceRepository(t, func(w http.ResponseWriter, r *http.Request) bool {
 				switch {
 				case r.Method == hanging:
 					return false
@@ -210,7 +210,7 @@ func TestCreateDeviceByTypeFailsOnAHangingDeviceManager(t *testing.T) {
 				return true
 			})
 			repo, store := pathTestRepo(t)
-			repo.Config.DeviceManagerUrl = server.URL
+			repo.Config.DeviceRepoUrl = server.URL
 			repo.Config.PlatformHttpTimeout = shortPlatformTimeout
 			repo.externalWriteTimeout = shortWriteBound
 			before, _ := store.stored(t, "w")
@@ -236,10 +236,10 @@ func TestCreateDeviceByTypeFailsOnAHangingDeviceManager(t *testing.T) {
 
 // DeleteDevice removes the device from the world and only logs a failed platform
 // delete; a hanging one is such a failure and must not hold the call.
-func TestDeleteDeviceSucceedsOnAHangingDeviceManager(t *testing.T) {
-	server, requests := hangingManager(t, nil)
+func TestDeleteDeviceSucceedsOnAHangingDeviceRepository(t *testing.T) {
+	server, requests := hangingDeviceRepository(t, nil)
 	repo, store := pathTestRepo(t)
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	repo.Config.PlatformHttpTimeout = shortPlatformTimeout
 	repo.externalWriteTimeout = shortWriteBound
 
@@ -257,7 +257,7 @@ func TestDeleteDeviceSucceedsOnAHangingDeviceManager(t *testing.T) {
 			t.Errorf("expected the platform device to be deleted, got %q", request)
 		}
 	default:
-		t.Error("the device-manager was never asked to delete the platform device")
+		t.Error("the device-repository was never asked to delete the platform device")
 	}
 	world, _ := store.stored(t, "w")
 	if world.Rooms["r"].Devices["d"] != nil {
@@ -265,10 +265,10 @@ func TestDeleteDeviceSucceedsOnAHangingDeviceManager(t *testing.T) {
 	}
 }
 
-// A device-manager write slower than the read timeout still completes: the
+// A device-repository write slower than the read timeout still completes: the
 // device may already exist on the platform, and only the answer puts it into the world.
 func TestCreateDeviceByTypeWaitsForASlowWrite(t *testing.T) {
-	server, _ := hangingManager(t, func(w http.ResponseWriter, r *http.Request) bool {
+	server, _ := hangingDeviceRepository(t, func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Method == http.MethodGet {
 			_, _ = w.Write([]byte(`{"id":"dt","services":[{"id":"external-service","name":"svc"}]}`))
 			return true
@@ -278,7 +278,7 @@ func TestCreateDeviceByTypeWaitsForASlowWrite(t *testing.T) {
 		return true
 	})
 	repo, store := pathTestRepo(t)
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	repo.Config.PlatformHttpTimeout = shortPlatformTimeout
 
 	created, _ := within(t, func() createResult {

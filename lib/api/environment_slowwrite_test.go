@@ -26,7 +26,7 @@ import (
 	"github.com/SENERGY-Platform/moses/lib/platformhttp"
 )
 
-// slowWrites delays every device-manager write of the double by delay.
+// slowWrites delays every device-repository write of the double by delay.
 type slowWrites struct {
 	platform *platformDouble
 	delay    time.Duration
@@ -39,14 +39,14 @@ func (this slowWrites) ServeHTTP(writer http.ResponseWriter, request *http.Reque
 	this.platform.ServeHTTP(writer, request)
 }
 
-// A device-manager write slower than the read timeout still completes a save:
+// A device-repository write slower than the read timeout still completes a save:
 // the device may already exist on the platform, so giving up at the read
 // timeout would leave it behind while the save answers 500.
-func TestASlowDeviceManagerWriteStillProvisions(t *testing.T) {
+func TestASlowDeviceRepositoryWriteStillProvisions(t *testing.T) {
 	platform := newPlatformDouble()
 	server := httptest.NewServer(slowWrites{platform: platform, delay: 400 * time.Millisecond})
 	t.Cleanup(server.Close)
-	catalog := devices.NewCatalog(server.URL, server.URL, "moses", platformhttp.NewClients(200*time.Millisecond))
+	catalog := devices.NewCatalog(server.URL, "moses", platformhttp.NewClients(200*time.Millisecond))
 	router := testRouterWithAll(newFakeEnvironments(), newFakeShares(), catalog, newFakeGraphMirror(), &recordingNotifier{}, newFakePermissions())
 
 	resp := do(t, router, http.MethodPost, "/environments", "user-a", checkedEnvironment())

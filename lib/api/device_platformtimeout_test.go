@@ -49,8 +49,8 @@ func (silentConnectionLog) LogHubConnect(gateway string) error  { return nil }
 func (silentConnectionLog) LogHubDisconnect(id string) error    { return nil }
 
 // legacyDeviceRouter serves the legacy device endpoints over one world of user-a
-// with room r and device d, against a device-manager at managerUrl.
-func legacyDeviceRouter(t *testing.T, managerUrl string) *gin.Engine {
+// with room r and device d, against a device-repository at repoUrl.
+func legacyDeviceRouter(t *testing.T, repoUrl string) *gin.Engine {
 	t.Helper()
 	msg := state.WorldMsg{
 		Id: "w", Name: "world", Owner: "user-a", States: map[string]interface{}{},
@@ -65,7 +65,7 @@ func legacyDeviceRouter(t *testing.T, managerUrl string) *gin.Engine {
 		Worlds:      map[string]*state.World{"w": &world},
 		Persistence: legacyPersistence{},
 		StateLogger: silentConnectionLog{},
-		Config:      config.Config{JsTimeout: time.Second, DeviceManagerUrl: managerUrl, PlatformHttpTimeout: 200 * time.Millisecond},
+		Config:      config.Config{JsTimeout: time.Second, DeviceRepoUrl: repoUrl, PlatformHttpTimeout: 200 * time.Millisecond},
 	}
 	repo.Start()
 	t.Cleanup(repo.Shutdown)
@@ -74,13 +74,13 @@ func legacyDeviceRouter(t *testing.T, managerUrl string) *gin.Engine {
 	return router
 }
 
-// On the legacy endpoints a device-manager read that never answers is what any
-// other device-manager failure is, a 500 on a create; a write slower than the
+// On the legacy endpoints a device-repository read that never answers is what any
+// other device-repository failure is, a 500 on a create; a write slower than the
 // read timeout still completes, so the delete answers 200.
 func TestTheLegacyDeviceEndpointsBoundReadsAndWaitForSlowWrites(t *testing.T) {
 	release := make(chan struct{})
 	deleted := make(chan string, 1)
-	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	deviceRepository := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			time.Sleep(400 * time.Millisecond)
 			//a client that gave up has closed the connection by now
@@ -98,9 +98,9 @@ func TestTheLegacyDeviceEndpointsBoundReadsAndWaitForSlowWrites(t *testing.T) {
 	}))
 	t.Cleanup(func() {
 		close(release)
-		manager.Close()
+		deviceRepository.Close()
 	})
-	router := legacyDeviceRouter(t, manager.URL)
+	router := legacyDeviceRouter(t, deviceRepository.URL)
 
 	create, err := json.Marshal(state.CreateDeviceByTypeRequest{Name: "typed", DeviceTypeId: "dt", Room: "r"})
 	if err != nil {
@@ -122,7 +122,7 @@ func TestTheLegacyDeviceEndpointsBoundReadsAndWaitForSlowWrites(t *testing.T) {
 				t.Errorf("%s %s: expected %d, got %d: %s", call.method, call.path, call.want, resp.Code, resp.Body.String())
 			}
 		case <-time.After(5 * time.Second):
-			t.Fatalf("%s %s: still waiting for the device-manager after 5s", call.method, call.path)
+			t.Fatalf("%s %s: still waiting for the device-repository after 5s", call.method, call.path)
 		}
 	}
 	select {
@@ -131,6 +131,6 @@ func TestTheLegacyDeviceEndpointsBoundReadsAndWaitForSlowWrites(t *testing.T) {
 			t.Errorf("expected the platform device to be deleted and waited for, got %q", request)
 		}
 	default:
-		t.Error("the delete never reached the device-manager")
+		t.Error("the delete never reached the device-repository")
 	}
 }

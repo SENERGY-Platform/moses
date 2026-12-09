@@ -328,7 +328,7 @@ func TestDeletingAForeignEnvironmentDeletesNoDevice(t *testing.T) {
 // What stays behind is a device without an asset, which is what moses left behind
 // for every removal before any of this existed.
 func TestAFailingDeviceDeletionDoesNotFailTheRequest(t *testing.T) {
-	catalog := &fakeCatalog{idsByName: namedDeviceIds(), deleteErr: errors.New("device-manager unreachable")}
+	catalog := &fakeCatalog{idsByName: namedDeviceIds(), deleteErr: errors.New("device-repository unreachable")}
 	store := newFakeEnvironments()
 	router := testRouterWithCatalog(store, catalog)
 
@@ -573,7 +573,7 @@ func TestRenamingAnAssetRenamesItsManagedDevice(t *testing.T) {
 }
 
 // Storing the same document again must be free: every save would otherwise send
-// a write to the device-manager for every managed device.
+// a write to the device-repository for every managed device.
 func TestStoringTheSameNamesRenamesNothing(t *testing.T) {
 	catalog := &fakeCatalog{idsByName: namedDeviceIds()}
 	store := newFakeEnvironments()
@@ -675,7 +675,7 @@ func TestADeviceTwoAssetsReferenceIsNotRenamed(t *testing.T) {
 // the document did change, and a caller told otherwise would repeat the edit.
 // What stays behind is a device under its old name.
 func TestAFailingRenameDoesNotFailTheRequest(t *testing.T) {
-	catalog := &fakeCatalog{idsByName: namedDeviceIds(), renameErr: errors.New("device-manager unreachable")}
+	catalog := &fakeCatalog{idsByName: namedDeviceIds(), renameErr: errors.New("device-repository unreachable")}
 	store := newFakeEnvironments()
 	router := testRouterWithCatalog(store, catalog)
 
@@ -695,7 +695,7 @@ func TestAFailingRenameDoesNotFailTheRequest(t *testing.T) {
 
 // One save can rename an asset and give it its first device at once. The device
 // is created with the new name, so reading it back through the device-repository,
-// which trails the device-manager, would confirm nothing and write nothing new.
+// which can trail a write, would confirm nothing and write nothing new.
 func TestADeviceCreatedByTheSameSaveIsNotRenamed(t *testing.T) {
 	catalog := &fakeCatalog{idsByName: namedDeviceIds()}
 	store := newFakeEnvironments()
@@ -801,8 +801,8 @@ func TestRenamedDevices(t *testing.T) {
 		env:      oneZone(managed("", "neu", "urn:device:a")),
 		expected: []managedRename{},
 	}, {
-		//the device-manager already got this name on the create, and the read
-		//the rename does goes to the device-repository, which trails it
+		//the device-repository already got this name on the create, and the read
+		//the rename does can trail that write
 		name:     "a device this save created is not read back",
 		existing: oneZone(domain.Asset{Id: "asset-1", Name: "alt", ExternalTypeId: "dt-1"}),
 		env:      oneZone(managed("asset-1", "neu", "urn:device:a")),

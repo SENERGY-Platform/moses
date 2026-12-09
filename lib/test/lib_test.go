@@ -95,7 +95,7 @@ func checkDevice(t *testing.T, config config.Config, device state.DeviceMsg) {
 	client := http.Client{
 		Timeout: 5 * time.Second,
 	}
-	req, err := http.NewRequest("GET", config.DeviceManagerUrl+"/devices/"+url.PathEscape(device.ExternalRef), nil)
+	req, err := http.NewRequest("GET", config.DeviceRepoUrl+"/devices/"+url.PathEscape(device.ExternalRef), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func checkDevice(t *testing.T, config config.Config, device state.DeviceMsg) {
 }
 
 func createTestDeviceType(t *testing.T, config config.Config, protocol model.Protocol) (result model.DeviceType) {
-	err := helper.AdminJwt.PostJSON(config.DeviceManagerUrl+"/device-types", model.DeviceType{
+	err := helper.AdminJwt.PostJSON(config.DeviceRepoUrl+"/device-types", model.DeviceType{
 		Name: "foo",
 		Services: []model.Service{
 			{

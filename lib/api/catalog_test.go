@@ -278,7 +278,7 @@ func TestARefusedDocumentCreatesNoDevice(t *testing.T) {
 // An asset stored without its device would publish nowhere, silently - so the
 // request fails instead.
 func TestAFailingDeviceCreationFailsTheRequest(t *testing.T) {
-	catalog := &fakeCatalog{err: errors.New("device-manager unreachable")}
+	catalog := &fakeCatalog{err: errors.New("device-repository unreachable")}
 	store := newFakeEnvironments()
 	router := testRouterWithCatalog(store, catalog)
 

@@ -51,10 +51,10 @@ type StateRepo struct {
 	MosesProtocolId        string
 	StateLogger            connectionlog.Logger
 
-	// PlatformClients call the device-manager; lib.New shares them with the catalog.
+	// PlatformClients call the device-repository; lib.New shares them with the catalog.
 	// An unset read client is built from Config.PlatformHttpTimeout.
 	PlatformClients platformhttp.Clients
-	// externalWriteTimeout bounds one device-manager write; zero is platformhttp.WriteTimeout.
+	// externalWriteTimeout bounds one device-repository write; zero is platformhttp.WriteTimeout.
 	externalWriteTimeout time.Duration
 
 	// ScriptHttp serves the httpGet of every script; nil refuses every request.

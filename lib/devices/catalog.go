@@ -84,9 +84,8 @@ type Catalog struct {
 	repo registry
 	// repoUrl is read directly, with a context, where a request has to be able
 	// to give up on the device-repository: the registry client takes none.
-	repoUrl    string
-	managerUrl string
-	protocol   string
+	repoUrl  string
+	protocol string
 	// clients carry every request made here directly: the reads with the read
 	// timeout, the writes bounded by their context.
 	clients platformhttp.Clients
@@ -98,13 +97,12 @@ type Catalog struct {
 }
 
 // NewCatalog takes the shared platform clients; an unset one is replaced by its default.
-func NewCatalog(deviceRepoUrl string, deviceManagerUrl string, protocol string, clients platformhttp.Clients) *Catalog {
+func NewCatalog(deviceRepoUrl string, protocol string, clients platformhttp.Clients) *Catalog {
 	return &Catalog{
-		repo:       deviceRepo.NewClient(deviceRepoUrl, nil),
-		repoUrl:    deviceRepoUrl,
-		managerUrl: deviceManagerUrl,
-		protocol:   protocol,
-		clients:    clients,
+		repo:     deviceRepo.NewClient(deviceRepoUrl, nil),
+		repoUrl:  deviceRepoUrl,
+		protocol: protocol,
+		clients:  clients,
 	}
 }
 
@@ -248,7 +246,7 @@ func trimRoot(path string) string {
 // meaning of its own here.
 //
 // The caller's own token is used, not a service account, so the device belongs
-// to whoever built the asset and the device-manager decides what they may do.
+// to whoever built the asset and the device-repository decides what they may do.
 func (this *Catalog) CreateDevice(ctx context.Context, token string, deviceTypeId string, name string) (Device, error) {
 	result := Device{}
 	body, err := json.Marshal(models.Device{
@@ -259,22 +257,22 @@ func (this *Catalog) CreateDevice(ctx context.Context, token string, deviceTypeI
 	if err != nil {
 		return result, err
 	}
-	response, err := this.send(ctx, token, http.MethodPost, this.managerUrl+"/devices", body)
+	response, err := this.send(ctx, token, http.MethodPost, this.repoUrl+"/devices", body)
 	if err != nil {
 		return result, err
 	}
 	defer response.Body.Close()
 	created := models.Device{}
 	if err = json.NewDecoder(response.Body).Decode(&created); err != nil {
-		return result, fmt.Errorf("the device-manager answered unreadably: %w", err)
+		return result, fmt.Errorf("the device-repository answered unreadably: %w", err)
 	}
 	return Device{Id: created.Id, LocalId: created.LocalId, Name: created.Name, DeviceTypeId: created.DeviceTypeId}, nil
 }
 
-// ErrNotFound is what a 404 from the device-manager, or from the read the rename
+// ErrNotFound is what a 404 from the device-repository, or from the read the rename
 // does first, becomes, so a caller can tell "there is no such device" apart from
 // "the call did not work".
-var ErrNotFound = errors.New("the device-manager knows no such device")
+var ErrNotFound = errors.New("the device-repository knows no such device")
 
 // DeleteDevice removes a platform device again, so removing a simulated asset
 // does not leave one behind.
@@ -283,7 +281,7 @@ var ErrNotFound = errors.New("the device-manager knows no such device")
 // update is a best effort that may be retried, a device may have been removed in
 // the platform's own ui, and either way the caller wanted it gone.
 func (this *Catalog) DeleteDevice(ctx context.Context, token string, id string) error {
-	response, err := this.send(ctx, token, http.MethodDelete, this.managerUrl+"/devices/"+url.PathEscape(id), nil)
+	response, err := this.send(ctx, token, http.MethodDelete, this.repoUrl+"/devices/"+url.PathEscape(id), nil)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
@@ -300,11 +298,11 @@ func (this *Catalog) DeleteDevice(ctx context.Context, token string, id string) 
 const defaultAttributeOrigin = "default"
 
 // RenameDevice gives a platform device the name of the asset it belongs to. The
-// device-manager takes the whole device on a put, so the current one is read
+// device-repository takes the whole device on a put, so the current one is read
 // back first, with write permission, and only its name is exchanged.
 //
 // The put happens even where the read already reports the wanted name: the read
-// comes from the device-repository, which trails the device-manager, so a
+// comes from the device-repository, which can trail a write to it, so a
 // matching answer may describe a state two renames old. A 404 on either half is
 // an error, unlike on a delete, because the asset still points at the device.
 func (this *Catalog) RenameDevice(ctx context.Context, token string, id string, name string) error {
@@ -328,14 +326,14 @@ func (this *Catalog) RenameDevice(ctx context.Context, token string, id string, 
 	if err != nil {
 		return err
 	}
-	response, err := this.send(ctx, token, http.MethodPut, this.managerUrl+"/devices/"+url.PathEscape(id), body)
+	response, err := this.send(ctx, token, http.MethodPut, this.repoUrl+"/devices/"+url.PathEscape(id), body)
 	if err != nil {
 		return err
 	}
 	return response.Body.Close()
 }
 
-// send makes a device-manager write with the caller's token, bounded by ctx and
+// send makes a device-repository write with the caller's token, bounded by ctx and
 // not by the read timeout, and turns anything but a 2xx into an error carrying
 // the answer, bounded: the body is not ours and an error page can be large.
 func (this *Catalog) send(ctx context.Context, token string, method string, url string, body []byte) (*http.Response, error) {
@@ -363,7 +361,7 @@ func (this *Catalog) send(ctx context.Context, token string, method string, url 
 			//means the url is wrong, and that has to fail loudly
 			return nil, fmt.Errorf("%w: %s", ErrNotFound, message)
 		}
-		return nil, fmt.Errorf("the device-manager answered %d: %s", response.StatusCode, message)
+		return nil, fmt.Errorf("the device-repository answered %d: %s", response.StatusCode, message)
 	}
 	return response, nil
 }

@@ -82,7 +82,6 @@ func New(config config.Config, ctx context.Context) (err error) {
 		AuthAssertionKeys:        config.AuthAssertionKeys.Value(),
 		AuthClientId:             config.AuthClientId,
 		AuthEndpoint:             config.AuthEndpoint,
-		DeviceManagerUrl:         config.DeviceManagerUrl,
 		DeviceRepoUrl:            config.DeviceRepoUrl,
 		KafkaResponseTopic:       config.KafkaResponseTopic,
 
@@ -248,7 +247,7 @@ func New(config config.Config, ctx context.Context) (err error) {
 
 	util.Logger.Info("starting the api", "port", config.ServerPort)
 
-	catalog := devices.NewCatalog(config.DeviceRepoUrl, config.DeviceManagerUrl, config.Protocol, platformClients)
+	catalog := devices.NewCatalog(config.DeviceRepoUrl, config.Protocol, platformClients)
 	//the graph api of the device-repository, which is what mirrors an environment
 	//for the applications that read graphs. nil for the gateway token: moses
 	//always forwards the caller's own token
@@ -282,7 +281,7 @@ func New(config config.Config, ctx context.Context) (err error) {
 	return nil
 }
 
-// newPlatformClients are the one pair of clients for the device-manager and
+// newPlatformClients are the one pair of clients for the device-repository and
 // device-repository calls of both models; an unset read timeout is reported, since it falls back to the default.
 func newPlatformClients(readTimeout time.Duration) platformhttp.Clients {
 	if readTimeout <= 0 {

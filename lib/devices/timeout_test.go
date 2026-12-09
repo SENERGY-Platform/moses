@@ -61,7 +61,7 @@ func hangingPlatform(t *testing.T) (*httptest.Server, chan struct{}) {
 }
 
 // hangingCalls are the catalog's direct requests: the check's read of the
-// repository and the device-manager writes a save makes.
+// repository and the writes a save makes.
 func hangingCalls(catalog *Catalog) map[string]func(ctx context.Context) error {
 	return map[string]func(ctx context.Context) error{
 		"check": func(ctx context.Context) error {
@@ -84,7 +84,7 @@ func hangingCalls(catalog *Catalog) map[string]func(ctx context.Context) error {
 func hangingCatalog(t *testing.T) (*Catalog, chan struct{}) {
 	t.Helper()
 	server, requests := hangingPlatform(t)
-	catalog := NewCatalog(server.URL, server.URL, "moses", platformhttp.NewClients(shortClientTimeout))
+	catalog := NewCatalog(server.URL, "moses", platformhttp.NewClients(shortClientTimeout))
 	catalog.repo = &fakeRegistry{}
 	return catalog, requests
 }
@@ -139,7 +139,7 @@ func TestAWriteSlowerThanTheReadTimeoutCompletes(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"urn:device:created","device_type_id":"dt-1"}`))
 	}))
 	t.Cleanup(server.Close)
-	catalog := NewCatalog(server.URL, server.URL, "moses", platformhttp.NewClients(shortClientTimeout))
+	catalog := NewCatalog(server.URL, "moses", platformhttp.NewClients(shortClientTimeout))
 	device, err := catalog.CreateDevice(context.Background(), "Bearer t", "dt-1", "n")
 	if err != nil || device.Id != "urn:device:created" {
 		t.Fatalf("expected the slow create to complete, got %+v, %v", device, err)
@@ -149,7 +149,7 @@ func TestAWriteSlowerThanTheReadTimeoutCompletes(t *testing.T) {
 // A caller that goes away ends the outbound call with it, long before the timeout.
 func TestCancellingTheCallerAbortsTheCall(t *testing.T) {
 	server, requests := hangingPlatform(t)
-	catalog := NewCatalog(server.URL, server.URL, "moses", platformhttp.NewClients(time.Hour))
+	catalog := NewCatalog(server.URL, "moses", platformhttp.NewClients(time.Hour))
 	catalog.repo = &fakeRegistry{}
 	for name, call := range hangingCalls(catalog) {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -171,7 +171,7 @@ func TestCancellingTheCallerAbortsTheCall(t *testing.T) {
 // A Catalog built without clients still gets bounded ones.
 func TestACatalogWithoutClientsUsesTheDefaults(t *testing.T) {
 	for name, catalog := range map[string]*Catalog{
-		"NewCatalog without clients": NewCatalog("http://repo", "http://manager", "moses", platformhttp.Clients{}),
+		"NewCatalog without clients": NewCatalog("http://repo", "moses", platformhttp.Clients{}),
 		"zero value":                 {},
 	} {
 		if got := catalog.clients.Reads().Timeout; got != platformhttp.DefaultTimeout {

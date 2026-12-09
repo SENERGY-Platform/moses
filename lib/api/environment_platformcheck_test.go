@@ -35,7 +35,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// platformDouble stands in for the device-repository and the device-manager
+// platformDouble stands in for the device-repository
 // behind a real devices.Catalog, so the check runs through the same reads it
 // makes in production.
 type platformDouble struct {
@@ -167,7 +167,7 @@ func newPlatformWitnesses(t *testing.T) platformWitnesses {
 	}
 	w.server = httptest.NewServer(w.platform)
 	t.Cleanup(w.server.Close)
-	catalog := devices.NewCatalog(w.server.URL, w.server.URL, "moses", platformhttp.Clients{})
+	catalog := devices.NewCatalog(w.server.URL, "moses", platformhttp.Clients{})
 	w.router = testRouterWithAll(w.store, w.shares, catalog, w.mirror, w.notifier, newFakePermissions())
 	return w
 }
@@ -343,7 +343,7 @@ func TestAttachingADeviceTheCallerMayOnlyReadIsRefusedOnEveryRoute(t *testing.T)
 }
 
 // A device the previous save created may not be in the device-repository yet,
-// which trails the device-manager, so a PUT does not read again what the stored
+// because a read can trail a write, so a PUT does not read again what the stored
 // document already carried. A changed device type makes it a new attachment.
 func TestAPutDoesNotReadAgainADeviceTheStoredDocumentCarries(t *testing.T) {
 	w := newPlatformWitnesses(t)

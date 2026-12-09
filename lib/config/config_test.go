@@ -395,7 +395,6 @@ func TestConfigFieldsMapToTheExpectedEnvironmentVariableNames(t *testing.T) {
 		"Debug":                     "DEBUG",
 		"DeviceExpiration":          "DEVICE_EXPIRATION",
 		"DeviceLogTopic":            "DEVICE_LOG_TOPIC",
-		"DeviceManagerUrl":          "DEVICE_MANAGER_URL",
 		"DeviceRepoUrl":             "DEVICE_REPO_URL",
 		"DeviceTypeExpiration":      "DEVICE_TYPE_EXPIRATION",
 		"DeviceTypeTopic":           "DEVICE_TYPE_TOPIC",
@@ -496,7 +495,6 @@ func TestTheVariablesSetByTheDeploymentArriveInTheConfig(t *testing.T) {
 	t.Setenv("AUTH_CLIENT_SECRET", "6d0a5f11-1f4f-4a1c-9c07-9f8f0f0f0f0f")
 	t.Setenv("AUTH_ASSERTION_KEYS", "assertion-keys-fixture-value")
 	t.Setenv("PERMISSIONS_V2_URL", "http://permv2.permissions:8080")
-	t.Setenv("DEVICE_MANAGER_URL", "http://device-manager.device-management:8080")
 	t.Setenv("DEVICE_REPO_URL", "http://device-repository.device-management:8080")
 	t.Setenv("IOT_CACHE_URLS", "memcached-1:11211,memcached-2:11211")
 	t.Setenv("TOKEN_CACHE_URLS", "memcached-1:11211,memcached-2:11211")
@@ -552,9 +550,6 @@ func TestTheVariablesSetByTheDeploymentArriveInTheConfig(t *testing.T) {
 	}
 	if config.PermissionsV2Url != "http://permv2.permissions:8080" {
 		t.Errorf("PermissionsV2Url: got %q", config.PermissionsV2Url)
-	}
-	if config.DeviceManagerUrl != "http://device-manager.device-management:8080" {
-		t.Errorf("DeviceManagerUrl: got %q", config.DeviceManagerUrl)
 	}
 	if config.DeviceRepoUrl != "http://device-repository.device-management:8080" {
 		t.Errorf("DeviceRepoUrl: got %q", config.DeviceRepoUrl)

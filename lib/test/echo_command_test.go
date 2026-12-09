@@ -245,7 +245,7 @@ func setServiceCode(t *testing.T, config config.Config, service state.Service, c
 }
 
 func createTestEchoDeviceType(t *testing.T, config config.Config, protocol model.Protocol) (result model.DeviceType) {
-	err := helper.AdminJwt.PostJSON(config.DeviceManagerUrl+"/device-types", model.DeviceType{
+	err := helper.AdminJwt.PostJSON(config.DeviceRepoUrl+"/device-types", model.DeviceType{
 		Name: "foo",
 		Services: []model.Service{
 			{

@@ -315,7 +315,7 @@ func storeEnvironment(ctx context.Context, environments repo.Environments, env d
 }
 
 // mutationTimeout bounds a mutation that no longer ends with its request, and with
-// it every device-manager write of that mutation; only its reads are held to the
+// it every device-repository write of that mutation; only its reads are held to the
 // shorter read timeout. It is well above the api's write timeout of two minutes,
 // so a slow platform still gets to finish, while a call that hangs cannot hold the handler forever.
 const mutationTimeout = platformhttp.WriteTimeout
@@ -406,7 +406,7 @@ type EnvironmentValidation struct {
 // @Summary Check an environment without storing it
 // @Description Takes the body of POST /environments and runs exactly the validation POST runs, so a document is refused here with the answer POST would refuse it with: 400 with every problem and the path of its field, 413 for an oversized body. That includes reading, and only reading, every device type, service and attached device the document names from the platform, and a platform that cannot be read answers 502, never 200. Nothing is created or changed: no document is stored, no platform device and no graph is created, no share set is touched and no running simulation is reloaded.
 // @Description
-// @Description A 200 says the document passes validation, not that a create will succeed: the device-manager can still refuse to create a device, or a device type can change in between.
+// @Description A 200 says the document passes validation, not that a create will succeed: the device-repository can still refuse to create a device, or a device type can change in between.
 // @Tags Environment
 // @Accept json
 // @Produce json

@@ -110,10 +110,9 @@ type Config struct {
 	Protocol           string `json:"protocol" env_var:"PROTOCOL"`
 
 	PermissionsV2Url string `json:"permissions_v2_url" env_var:"PERMISSIONS_V2_URL"`
-	DeviceManagerUrl string `json:"device_manager_url" env_var:"DEVICE_MANAGER_URL"`
 	DeviceRepoUrl    string `json:"device_repo_url" env_var:"DEVICE_REPO_URL"`
 
-	// PlatformHttpTimeout bounds one call moses makes to the device-manager or the
+	// PlatformHttpTimeout bounds one call moses makes to the device-repository or the
 	// device-repository with the caller's token, body included. Zero or less is the
 	// default of 10s. json: nanoseconds, env: duration string ("10s").
 	PlatformHttpTimeout time.Duration `json:"platform_http_timeout" env_var:"PLATFORM_HTTP_TIMEOUT"`

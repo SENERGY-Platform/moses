@@ -138,7 +138,7 @@ func TestAServiceWithoutACharacteristicIsStillOffered(t *testing.T) {
 	}
 }
 
-// --- the boundaries: the registry and the device-manager ---
+// --- the boundaries: the registry and the device-repository ---
 
 type fakeRegistry struct {
 	pages     [][]models.DeviceType
@@ -186,8 +186,8 @@ func (this *fakeRegistry) ReadDevice(id string, token string, action deviceRepoM
 	return device, nil, 0
 }
 
-func catalogWith(registry *fakeRegistry, managerUrl string) *Catalog {
-	return &Catalog{repo: registry, managerUrl: managerUrl, protocol: "moses"}
+func catalogWith(registry *fakeRegistry, repoUrl string) *Catalog {
+	return &Catalog{repo: registry, repoUrl: repoUrl, protocol: "moses"}
 }
 
 func full(count int) []models.DeviceType {
@@ -235,7 +235,7 @@ func TestAMissingProtocolIsAnError(t *testing.T) {
 	}
 }
 
-func TestCreateDeviceSendsWhatTheManagerExpects(t *testing.T) {
+func TestCreateDeviceSendsWhatTheDeviceRepositoryExpects(t *testing.T) {
 	var seen struct {
 		method, path, auth, body string
 	}
@@ -321,9 +321,9 @@ func TestA404OnACreateIsStillAFailure(t *testing.T) {
 	}
 }
 
-// A refusal from the manager has to carry its answer: "unable to create the
+// A refusal from the device-repository has to carry its answer: "unable to create the
 // device" alone leaves the user without a reason.
-func TestAManagerRefusalCarriesItsAnswer(t *testing.T) {
+func TestADeviceRepositoryRefusalCarriesItsAnswer(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "device type does not exist", http.StatusBadRequest)
 	}))
@@ -346,7 +346,7 @@ func TestAnUnreadableAnswerIsAnError(t *testing.T) {
 	}
 }
 
-// The device-manager takes the whole device on a put, so everything the rename
+// The device-repository takes the whole device on a put, so everything the rename
 // does not touch has to survive it: a local id dropped here detaches the device
 // from the protocol, and a lost device type id detaches it from its services.
 func TestRenameDevicePutsTheWholeDeviceBack(t *testing.T) {
@@ -392,9 +392,8 @@ func TestRenameDevicePutsTheWholeDeviceBack(t *testing.T) {
 	}
 }
 
-// The read goes to the device-repository, which trails the device-manager the put
-// goes to. A read that reports the wanted name may therefore be two renames
-// behind - so the put happens anyway, or renaming a device from A to B and back
+// The read of the device-repository can trail the put made to it. A read that
+// reports the wanted name may therefore be two renames behind - so the put happens anyway, or renaming a device from A to B and back
 // to A inside that window would leave it at B forever.
 func TestRenamingToTheNameTheReadReportsStillWrites(t *testing.T) {
 	registry := &fakeRegistry{device: models.Device{Name: "Kompressor 1", LocalId: "local-abc"}}

@@ -39,7 +39,7 @@ var testClient = platformhttp.New(5 * time.Second)
 // container is needed.
 
 func TestTheCallersTokenIsForwardedVerbatim(t *testing.T) {
-	// including the scheme: the device-manager gets the header the caller sent,
+	// including the scheme: the device-repository gets the header the caller sent,
 	// which is what makes it apply the caller's permissions
 	seen := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -49,7 +49,7 @@ func TestTheCallersTokenIsForwardedVerbatim(t *testing.T) {
 	defer server.Close()
 
 	result := map[string]interface{}{}
-	if err := deviceManagerGetJson(context.Background(), testClient, "Bearer head.payload.sig", server.URL, &result); err != nil {
+	if err := deviceRepositoryGetJson(context.Background(), testClient, "Bearer head.payload.sig", server.URL, &result); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	if forwarded := <-seen; forwarded != "Bearer head.payload.sig" {
@@ -67,7 +67,7 @@ func TestGetJsonDecodesTheResponseBody(t *testing.T) {
 		Id    string `json:"id"`
 		Count int    `json:"count"`
 	}{}
-	if err := deviceManagerGetJson(context.Background(), testClient, "Bearer t", server.URL, &result); err != nil {
+	if err := deviceRepositoryGetJson(context.Background(), testClient, "Bearer t", server.URL, &result); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	if result.Id != "a" || result.Count != 2 {
@@ -82,7 +82,7 @@ func TestGetJsonReturnsAnErrorForANonJsonBody(t *testing.T) {
 	defer server.Close()
 
 	result := map[string]interface{}{}
-	if err := deviceManagerGetJson(context.Background(), testClient, "Bearer t", server.URL, &result); err == nil {
+	if err := deviceRepositoryGetJson(context.Background(), testClient, "Bearer t", server.URL, &result); err == nil {
 		t.Error("expected a decoding error, got nil")
 	}
 }
@@ -102,7 +102,7 @@ func TestPostJsonSendsTheBodyAsJsonAndDecodesTheResponse(t *testing.T) {
 	defer server.Close()
 
 	result := payload{}
-	if err := deviceManagerPostJson(context.Background(), testClient, "Bearer t", server.URL, payload{Name: "request"}, &result); err != nil {
+	if err := deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", server.URL, payload{Name: "request"}, &result); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	if body := <-seenBody; body != `{"name":"request"}` {
@@ -122,7 +122,7 @@ func TestPostJsonSkipsDecodingWhenNoResultIsWanted(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := deviceManagerPostJson(context.Background(), testClient, "Bearer t", server.URL, map[string]string{}, nil); err != nil {
+	if err := deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", server.URL, map[string]string{}, nil); err != nil {
 		t.Fatalf("expected a nil result to skip decoding, got %v", err)
 	}
 }
@@ -135,7 +135,7 @@ func TestPostJsonReturnsTheEncodingErrorBeforeSendingAnything(t *testing.T) {
 	defer server.Close()
 
 	// channels cannot be json encoded
-	if err := deviceManagerPostJson(context.Background(), testClient, "Bearer t", server.URL, make(chan int), nil); err == nil {
+	if err := deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", server.URL, make(chan int), nil); err == nil {
 		t.Fatal("expected a json encoding error, got nil")
 	}
 	select {
@@ -154,7 +154,7 @@ func TestDeleteSucceedsOnAPlain200(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if err := deviceManagerDelete(context.Background(), testClient, "Bearer t", server.URL); err != nil {
+	if err := deviceRepositoryDelete(context.Background(), testClient, "Bearer t", server.URL); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 }
@@ -168,12 +168,14 @@ func TestA401BecomesAccessDenied(t *testing.T) {
 
 	calls := map[string]func(string) error{
 		"get": func(url string) error {
-			return deviceManagerGetJson(context.Background(), testClient, "Bearer t", url, &map[string]interface{}{})
+			return deviceRepositoryGetJson(context.Background(), testClient, "Bearer t", url, &map[string]interface{}{})
 		},
 		"post": func(url string) error {
-			return deviceManagerPostJson(context.Background(), testClient, "Bearer t", url, map[string]string{}, nil)
+			return deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", url, map[string]string{}, nil)
 		},
-		"delete": func(url string) error { return deviceManagerDelete(context.Background(), testClient, "Bearer t", url) },
+		"delete": func(url string) error {
+			return deviceRepositoryDelete(context.Background(), testClient, "Bearer t", url)
+		},
 	}
 	for name, call := range calls {
 		err := call(server.URL)
@@ -187,7 +189,7 @@ func TestA401BecomesAccessDenied(t *testing.T) {
 }
 
 // CURRENT BEHAVIOUR, DELIBERATELY KEPT: the check is "not 200", so every other
-// 2xx counts as a failure. A device-manager answering 201 Created to a POST or
+// 2xx counts as a failure. A device-repository answering 201 Created to a POST or
 // 204 No Content to a DELETE looks like an error here even though it succeeded,
 // and the caller cannot tell that apart from a 500. This came over unchanged
 // from lib/jwt; the test is here so the question stays visible instead of being
@@ -198,21 +200,21 @@ func TestEverySuccessStatusOtherThan200IsTreatedAsAnError(t *testing.T) {
 			writer.WriteHeader(status)
 		}))
 
-		err := deviceManagerGetJson(context.Background(), testClient, "Bearer t", server.URL, &map[string]interface{}{})
+		err := deviceRepositoryGetJson(context.Background(), testClient, "Bearer t", server.URL, &map[string]interface{}{})
 		if err == nil {
 			t.Errorf("status %d: expected an error, got nil", status)
 		} else if err.Error() != "unexpected statuscode in response for GET "+server.URL {
 			t.Errorf("status %d: unexpected message %q", status, err.Error())
 		}
 
-		err = deviceManagerDelete(context.Background(), testClient, "Bearer t", server.URL)
+		err = deviceRepositoryDelete(context.Background(), testClient, "Bearer t", server.URL)
 		if err == nil {
 			t.Errorf("status %d: expected an error from delete, got nil", status)
 		} else if err.Error() != "unexpected statuscode in response for DELETE "+server.URL {
 			t.Errorf("status %d: unexpected message %q", status, err.Error())
 		}
 
-		err = deviceManagerPostJson(context.Background(), testClient, "Bearer t", server.URL, map[string]string{}, nil)
+		err = deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", server.URL, map[string]string{}, nil)
 		if err == nil {
 			t.Errorf("status %d: expected an error from post, got nil", status)
 		} else if err.Error() != "unexpected statuscode in response for POST "+server.URL {
@@ -230,13 +232,13 @@ func TestAnUnusableUrlIsAnErrorAndNeverAPanic(t *testing.T) {
 		}
 	}()
 
-	if err := deviceManagerGetJson(context.Background(), testClient, "Bearer t", "http://%zz", &struct{}{}); err == nil {
+	if err := deviceRepositoryGetJson(context.Background(), testClient, "Bearer t", "http://%zz", &struct{}{}); err == nil {
 		t.Error("get: expected an error for an unparsable url, got nil")
 	}
-	if err := deviceManagerPostJson(context.Background(), testClient, "Bearer t", "http://%zz", map[string]string{}, nil); err == nil {
+	if err := deviceRepositoryPostJson(context.Background(), testClient, "Bearer t", "http://%zz", map[string]string{}, nil); err == nil {
 		t.Error("post: expected an error for an unparsable url, got nil")
 	}
-	if err := deviceManagerDelete(context.Background(), testClient, "Bearer t", "http://%zz"); err == nil {
+	if err := deviceRepositoryDelete(context.Background(), testClient, "Bearer t", "http://%zz"); err == nil {
 		t.Error("delete: expected an error for an unparsable url, got nil")
 	}
 }
@@ -253,7 +255,7 @@ func TestTheDeviceTypeIdIsEscapedIntoThePath(t *testing.T) {
 	defer server.Close()
 
 	repo := &StateRepo{}
-	repo.Config.DeviceManagerUrl = server.URL
+	repo.Config.DeviceRepoUrl = server.URL
 	if _, err := repo.GetIotDeviceType(context.Background(), sc_jwt.Token{Token: "Bearer t", Sub: "user"}, "urn:infai:ses:device-type:a/../b"); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

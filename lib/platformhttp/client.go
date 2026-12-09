@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Package platformhttp builds the http clients moses calls the device-manager and
+// Package platformhttp builds the http clients moses calls the device-repository and
 // the device-repository with.
 package platformhttp
 
@@ -27,7 +27,7 @@ import (
 // which would otherwise mean no bound at all.
 const DefaultTimeout = 10 * time.Second
 
-// WriteTimeout bounds one device-manager write. A write the platform may already
+// WriteTimeout bounds one device-repository write. A write the platform may already
 // have applied has to end with its answer, so it gets as long as a whole api
 // mutation (lib/api mutationTimeout) and not the read timeout.
 const WriteTimeout = 5 * time.Minute
@@ -37,7 +37,7 @@ const WriteTimeout = 5 * time.Minute
 type Clients struct {
 	// Read carries the reads; its timeout covers the whole exchange, body included.
 	Read *http.Client
-	// Write carries the device-manager writes; its timeout is only the backstop
+	// Write carries the device-repository writes; its timeout is only the backstop
 	// for a context without a deadline, the caller's deadline is what bounds it.
 	Write *http.Client
 }

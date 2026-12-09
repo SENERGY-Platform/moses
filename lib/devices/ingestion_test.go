@@ -60,7 +60,7 @@ import (
 // psql/publisher.go the mirrors below were taken from. See
 // TestTheMirroredIngestionInternalsAreStillTheOnesInTheLib.
 const (
-	libraryVersionThePinsWereReadFrom = "v0.0.0-20261209085048-fd2409b452c1"
+	libraryVersionThePinsWereReadFrom = "v0.0.0-20261209100820-7af0c1c80b32"
 	publisherSourceSha256             = "19767eaa06c87b49c385aaaf55dcc9a215b80f067d3300ee389733ab54adc12d"
 )
 

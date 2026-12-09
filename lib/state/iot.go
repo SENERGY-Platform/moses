@@ -41,7 +41,7 @@ func (this *StateRepo) readClient() *http.Client {
 }
 
 // writeContext drops the cancellation of ctx and bounds the write instead: a write
-// the device-manager may already have applied must end with an answer, or the
+// the device-repository may already have applied must end with an answer, or the
 // world and the platform disagree about the device.
 func (this *StateRepo) writeContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	timeout := this.externalWriteTimeout
@@ -52,7 +52,7 @@ func (this *StateRepo) writeContext(ctx context.Context) (context.Context, conte
 }
 
 func (this *StateRepo) GetIotDeviceType(ctx context.Context, token sc_jwt.Token, id string) (dt model.DeviceType, err error) {
-	err = deviceManagerGetJson(ctx, this.readClient(), token.Jwt(), this.Config.DeviceManagerUrl+"/device-types/"+url.PathEscape(id), &dt)
+	err = deviceRepositoryGetJson(ctx, this.readClient(), token.Jwt(), this.Config.DeviceRepoUrl+"/device-types/"+url.PathEscape(id), &dt)
 	if err != nil {
 		util.Logger.Error("unable to get device type", attributes.ErrorKey, err, "id", id)
 	}
@@ -60,7 +60,7 @@ func (this *StateRepo) GetIotDeviceType(ctx context.Context, token sc_jwt.Token,
 }
 
 func (this *StateRepo) GetIotDeviceTypes(ctx context.Context, token sc_jwt.Token) (result []model.DeviceType, err error) {
-	err = deviceManagerGetJson(ctx, this.readClient(), token.Jwt(), this.Config.DeviceManagerUrl+"/device-types", &result)
+	err = deviceRepositoryGetJson(ctx, this.readClient(), token.Jwt(), this.Config.DeviceRepoUrl+"/device-types", &result)
 	if err != nil {
 		util.Logger.Error("unable to list device types", attributes.ErrorKey, err)
 	}
@@ -119,7 +119,7 @@ func (this *StateRepo) GenerateExternalDevice(ctx context.Context, token sc_jwt.
 	deviceInp := model.Device{Name: request.Name, DeviceTypeId: request.DeviceTypeId, LocalId: uuid.NewString()}
 	ctx, cancel := this.writeContext(ctx)
 	defer cancel()
-	err = deviceManagerPostJson(ctx, this.PlatformClients.Writes(), token.Jwt(), this.Config.DeviceManagerUrl+"/devices", deviceInp, &device)
+	err = deviceRepositoryPostJson(ctx, this.PlatformClients.Writes(), token.Jwt(), this.Config.DeviceRepoUrl+"/devices", deviceInp, &device)
 	if err != nil {
 		util.Logger.Error("unable to create device in device repository", attributes.ErrorKey, err, "device_type_id", request.DeviceTypeId, "name", request.Name)
 	}
@@ -130,7 +130,7 @@ func (this *StateRepo) DeleteExternalDevice(ctx context.Context, token sc_jwt.To
 	if id != "" {
 		ctx, cancel := this.writeContext(ctx)
 		defer cancel()
-		err = deviceManagerDelete(ctx, this.PlatformClients.Writes(), token.Jwt(), this.Config.DeviceManagerUrl+"/devices/"+url.PathEscape(id))
+		err = deviceRepositoryDelete(ctx, this.PlatformClients.Writes(), token.Jwt(), this.Config.DeviceRepoUrl+"/devices/"+url.PathEscape(id))
 	}
 	return
 }
@@ -169,7 +169,7 @@ func (this *StateRepo) CreateProtocol(handler string, segments []model.ProtocolS
 	if err != nil {
 		return protocol, err
 	}
-	err = token.PostJSON(this.Config.DeviceManagerUrl+"/protocols", model.Protocol{
+	err = token.PostJSON(this.Config.DeviceRepoUrl+"/protocols", model.Protocol{
 		Name:             handler,
 		Handler:          handler,
 		ProtocolSegments: segments,

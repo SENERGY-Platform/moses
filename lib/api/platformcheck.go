@@ -50,7 +50,7 @@ func checkPlatform(gc *gin.Context, catalog DeviceCatalog, token sc_jwt.Token, p
 
 // platformReferences lists what every asset names on the platform. A device the
 // stored document already carried with the same device type is not read again:
-// the device-repository trails the device-manager, so a device the previous save
+// the device-repository read can trail a write, so a device the previous save
 // created may not be readable yet. A measuring point is always read; it is made
 // by the author before the document is written.
 func platformReferences(previous *domain.Environment, env domain.Environment) ([]devices.AssetReference, int) {

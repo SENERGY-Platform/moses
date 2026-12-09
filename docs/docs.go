@@ -546,7 +546,7 @@ const docTemplate = `{
                         "Bearer": []
                     }
                 ],
-                "description": "Takes the body of POST /environments and runs exactly the validation POST runs, so a document is refused here with the answer POST would refuse it with: 400 with every problem and the path of its field, 413 for an oversized body. That includes reading, and only reading, every device type, service and attached device the document names from the platform, and a platform that cannot be read answers 502, never 200. Nothing is created or changed: no document is stored, no platform device and no graph is created, no share set is touched and no running simulation is reloaded.\n\nA 200 says the document passes validation, not that a create will succeed: the device-manager can still refuse to create a device, or a device type can change in between.",
+                "description": "Takes the body of POST /environments and runs exactly the validation POST runs, so a document is refused here with the answer POST would refuse it with: 400 with every problem and the path of its field, 413 for an oversized body. That includes reading, and only reading, every device type, service and attached device the document names from the platform, and a platform that cannot be read answers 502, never 200. Nothing is created or changed: no document is stored, no platform device and no graph is created, no share set is touched and no running simulation is reloaded.\n\nA 200 says the document passes validation, not that a create will succeed: the device-repository can still refuse to create a device, or a device type can change in between.",
                 "consumes": [
                     "application/json"
                 ],

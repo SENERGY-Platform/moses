@@ -43,7 +43,7 @@ func TestAHangingPlatformIs502AfterTheClientTimeout(t *testing.T) {
 		server.Close()
 	})
 	store := newFakeEnvironments()
-	catalog := devices.NewCatalog(server.URL, server.URL, "moses", platformhttp.NewClients(200*time.Millisecond))
+	catalog := devices.NewCatalog(server.URL, "moses", platformhttp.NewClients(200*time.Millisecond))
 	router := testRouterWithAll(store, newFakeShares(), catalog, newFakeGraphMirror(), &recordingNotifier{}, newFakePermissions())
 
 	//encoded here, so the request in the goroutine below has nothing left to fail on

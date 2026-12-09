@@ -352,7 +352,7 @@ func (this *StateRepo) UpdateDevice(token sc_jwt.Token, msg UpdateDeviceRequest)
 
 func (this *StateRepo) DeleteDevice(ctx context.Context, token sc_jwt.Token, id string) (device DeviceResponse, access bool, exists bool, err error) {
 	device, access, exists, err = this.removeDevice(token, id)
-	//outside the lock, so the device-manager call holds up no api change or command; only a removed device gets here without error
+	//outside the lock, so the device-repository call holds up no api change or command; only a removed device gets here without error
 	if err == nil && access && exists {
 		if externalErr := this.DeleteExternalDevice(ctx, token, device.Device.ExternalRef); externalErr != nil {
 			util.Logger.Warn("unable to delete the platform device of a deleted device", attributes.ErrorKey, externalErr, "external_ref", device.Device.ExternalRef)
@@ -552,7 +552,7 @@ func (this *StateRepo) CreateDeviceByType(ctx context.Context, token sc_jwt.Toke
 	result.World = room.World
 	result.Room = msg.Room
 	result.Device.Services = services
-	//the device-manager calls above stay outside the lock; DevUpdateDevice re-reads the world under it
+	//the device-repository calls above stay outside the lock; DevUpdateDevice re-reads the world under it
 	err = this.DevUpdateDevice(result.World, result.Room, result.Device)
 	return result, true, true, err
 }

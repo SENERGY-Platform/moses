@@ -37,9 +37,9 @@ attached: same fields, opposite rule — it is never deleted.
   the document reference is left alone, because either name would be a guess.
   The platform shows a device's `shared/nickname` attribute as its display name
   where one is set, and the rename does not touch that attribute.
-- **A 404 from the device-manager on delete counts as success** (the device is
+- **A 404 from the device-repository on delete counts as success** (the device is
   gone, which is what the caller wanted); a 404 on create still fails loudly,
-  because there it means the manager URL is wrong (`lib/devices/catalog.go`,
+  because there it means the device-repository URL is wrong (`lib/devices/catalog.go`,
   `ErrNotFound`).
 - **A document copied to a new id owns nothing.** `PUT /environments/{new-id}`
   with the export of another environment finds no stored document, so deleting
@@ -145,7 +145,7 @@ would be refused as too long.
 Every distinct device type and device is read once per request, in list
 queries by id of at most 50 ids each. On a PUT, a device the stored document
 already carried with the same device type is not read again: the
-device-repository trails the device-manager, so a device the previous save
+device-repository read can trail a write, so a device the previous save
 created may not be readable yet. A copy under a new id has no stored document
 and reads all of them.
 
@@ -164,6 +164,6 @@ answer, so the problem cannot tell "does not exist" from "may not write". This
 holds for a new attachment only: a PUT does not check again a device the stored
 document already carried with the same device type.
 
-A 200 is still not a promise that a create succeeds: the device-manager can
+A 200 is still not a promise that a create succeeds: the device-repository can
 refuse to create a device, or a device type can change between validate and
 create.

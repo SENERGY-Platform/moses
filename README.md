@@ -107,7 +107,7 @@ them, and no current client calls them.
 ## Dependencies
 
 * Persists data in MongoDB (official go driver `go.mongodb.org/mongo-driver`)
-* Uses the SENERGY device-repository/device-manager to manage device types and devices
+* Uses the SENERGY device-repository to manage device types and devices
 * Uses permissions-v2 for resource permissions
 * Publishes and consumes messages via Kafka (through `platform-connector-lib`)
 * Golang library dependencies are managed by the go.mod file

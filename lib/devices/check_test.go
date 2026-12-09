@@ -155,7 +155,7 @@ func checkingCatalog(t *testing.T, repository http.Handler) *Catalog {
 	t.Helper()
 	server := httptest.NewServer(repository)
 	t.Cleanup(server.Close)
-	return NewCatalog(server.URL, server.URL, "moses", platformhttp.Clients{})
+	return NewCatalog(server.URL, "moses", platformhttp.Clients{})
 }
 
 func problemPaths(problems []domain.Problem) []string {
@@ -241,7 +241,7 @@ func TestAnAttachedDeviceTheCallerMayOnlyReadIsRefused(t *testing.T) {
 }
 
 // An id the repository normalises differently must not match by accident: the
-// device-manager would get the id as the document spells it.
+// device-repository would get the id as the document spells it.
 func TestTheCheckMatchesIdsExactly(t *testing.T) {
 	repository := newRepositoryDouble()
 	catalog := checkingCatalog(t, repository)
