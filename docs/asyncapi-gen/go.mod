@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/SENERGY-Platform/moses v0.0.0-00010101000000-000000000000
-	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261202095957-931d8f56c675
+	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209100820-7af0c1c80b32
 	github.com/swaggest/go-asyncapi v0.8.0
 )
 
@@ -22,7 +22,7 @@ require (
 	github.com/SENERGY-Platform/mgw-cloud-proxy/cert-manager/lib v0.0.4 // indirect
 	github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523 // indirect
 	github.com/SENERGY-Platform/permissions-v2 v1.2.1 // indirect
-	github.com/SENERGY-Platform/service-commons v0.0.0-20261201094949-965e4db3037c // indirect
+	github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bradfitz/gomemcache v0.0.0-20260422231931-4d751bb6e37c // indirect
 	github.com/bytedance/gopkg v0.1.4 // indirect

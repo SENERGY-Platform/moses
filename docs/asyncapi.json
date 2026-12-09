@@ -157,8 +157,23 @@
                 },
                 "type": "object"
             },
+            "ModelCorrection": {
+                "properties": {
+                    "previous": {
+                        "additionalProperties": {},
+                        "type": "object"
+                    },
+                    "source": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
             "ModelEnvelope": {
                 "properties": {
+                    "correction": {
+                        "$ref": "#/components/schemas/ModelCorrection"
+                    },
                     "device_id": {
                         "type": "string"
                     },
