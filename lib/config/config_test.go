@@ -449,6 +449,7 @@ func TestConfigFieldsMapToTheExpectedEnvironmentVariableNames(t *testing.T) {
 		"TemplateCollectionName":    "TEMPLATE_COLLECTION_NAME",
 		"TokenCacheExpiration":      "TOKEN_CACHE_EXPIRATION",
 		"TokenCacheUrls":            "TOKEN_CACHE_URLS",
+		"WaitForClusterRouting":     "WAIT_FOR_CLUSTER_ROUTING",
 		"WorldCollectionName":       "WORLD_COLLECTION_NAME",
 	}
 
@@ -944,6 +945,35 @@ func TestPlatformHttpTimeoutTakesADurationStringFromTheEnvironment(t *testing.T)
 	t.Setenv("PLATFORM_HTTP_TIMEOUT", "3000000000")
 	if _, err := LoadConfigLocation(location); err == nil {
 		t.Fatal("PLATFORM_HTTP_TIMEOUT=3000000000: expected an error for the missing unit, got nil")
+	}
+}
+
+// WAIT_FOR_CLUSTER_ROUTING is off unless set, and takes a duration string from
+// the environment like PLATFORM_HTTP_TIMEOUT.
+func TestWaitForClusterRoutingIsOffByDefaultAndTakesADurationString(t *testing.T) {
+	neutralizeConfigEnv(t)
+	location := writeConfigFile(t, `{}`)
+
+	config, err := LoadConfigLocation(location)
+	if err != nil {
+		t.Fatalf("no WAIT_FOR_CLUSTER_ROUTING: expected no error, got %v", err)
+	}
+	if config.WaitForClusterRouting != 0 {
+		t.Errorf("no WAIT_FOR_CLUSTER_ROUTING: expected no wait, got %v", config.WaitForClusterRouting)
+	}
+
+	t.Setenv("WAIT_FOR_CLUSTER_ROUTING", "5s")
+	config, err = LoadConfigLocation(location)
+	if err != nil {
+		t.Fatalf("WAIT_FOR_CLUSTER_ROUTING=5s: expected no error, got %v", err)
+	}
+	if config.WaitForClusterRouting != 5*time.Second {
+		t.Errorf("WAIT_FOR_CLUSTER_ROUTING=5s: expected 5s, got %v", config.WaitForClusterRouting)
+	}
+
+	t.Setenv("WAIT_FOR_CLUSTER_ROUTING", "5")
+	if _, err := LoadConfigLocation(location); err == nil {
+		t.Fatal("WAIT_FOR_CLUSTER_ROUTING=5: expected an error for the missing unit, got nil")
 	}
 }
 
