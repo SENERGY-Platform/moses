@@ -17,6 +17,7 @@
 package lib
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -39,7 +40,7 @@ type commandHandler func(externalDeviceRef string, externalServiceRef string, cm
 // The decode stays forgiving: a segment that is not json is passed on as the raw
 // string, because a legacy script may expect exactly that.
 func asyncCommandHandler(config config.Config, connector *platform_connector_lib.Connector, handle commandHandler) platform_connector_lib.AsyncCommandHandler {
-	return func(commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
+	return func(_ context.Context, commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
 		msg := map[string]interface{}{}
 		for key, value := range requestMsg {
 			var msgPart interface{}
