@@ -50,7 +50,10 @@ func main() {
 	}
 	util.InitLogger(config.LoggerHandler, config.LoggerLevel)
 
-	time.Sleep(5 * time.Second) //wait for routing tables in cluster
+	if config.WaitForClusterRouting > 0 {
+		util.Logger.Info("wait for cluster routing", "delay", config.WaitForClusterRouting.String())
+		time.Sleep(config.WaitForClusterRouting)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 

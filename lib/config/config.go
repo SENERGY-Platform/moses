@@ -117,6 +117,10 @@ type Config struct {
 	// default of 10s. json: nanoseconds, env: duration string ("10s").
 	PlatformHttpTimeout time.Duration `json:"platform_http_timeout" env_var:"PLATFORM_HTTP_TIMEOUT"`
 
+	// WaitForClusterRouting is waited before the service starts, so that cluster routing and DNS
+	// can settle. Zero or less starts at once. json: nanoseconds, env: duration string ("5s").
+	WaitForClusterRouting time.Duration `json:"wait_for_cluster_routing" env_var:"WAIT_FOR_CLUSTER_ROUTING"`
+
 	//AuthClientId is the keycloak client id. An OAuth2 client id is a public
 	//identifier, not a credential (RFC 6749 section 2.2), so it stays a plain
 	//string and remains readable in diagnostics. Only the secret is masked.
