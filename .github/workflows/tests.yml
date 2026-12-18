@@ -1,0 +1,22 @@
+name: Tests
+on:
+  # Called by dependabot-auto.yml. The project's own CI runs the full suite on push.
+  workflow_call:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Test
+        run: go test -short -v -timeout 20m ./...

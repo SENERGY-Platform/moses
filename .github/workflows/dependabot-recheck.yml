@@ -1,0 +1,46 @@
+# Re-runs dependabot-auto.yml once a day for each Dependabot pull request whose update was too
+# young, and for each one whose review broke, so a verdict that failed on a bad day is not final.
+# A re-run keeps the privileges, the Dependabot secrets and the workflow file of the original run.
+name: Dependabot recheck
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the waiting checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr list --author app/dependabot --state open --json number,headRefOid,labels \
+            --jq '.[] | [.number, .headRefOid,
+                         ([.labels[].name | select(startswith("review/"))] | join(","))] | @tsv' \
+          | while IFS=$'\t' read -r pr sha review; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/dependabot-auto.yml/runs?head_sha=$sha&per_page=1" \
+              --jq '.workflow_runs[0] | select(.status == "completed") | .id')
+            [ -n "$run" ] || continue
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[] | "\(.name)=\(.conclusion)"')
+            why=
+            if grep -qx 'wait=success' <<<"$jobs"; then
+              why="the update was too young"
+            elif grep -qx 'review=failure' <<<"$jobs"; then
+              why="the review step failed"
+            elif [ "$review" = review/error ]; then
+              # Without this the label stays and its alert keeps firing after the cause is fixed.
+              why="the review returned no verdict"
+            fi
+            [ -n "$why" ] || continue
+            echo "PR #$pr: re-running $run, $why"
+            gh run rerun "$run"
+          done
