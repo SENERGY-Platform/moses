@@ -85,7 +85,7 @@ jobs:
           git diff --exit-code -- docs/asyncapi.json
 
       - name: Secrets
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITLEAKS_CONFIG: .gitleaks.toml
           # the action refuses to run in an organization repo without a license
